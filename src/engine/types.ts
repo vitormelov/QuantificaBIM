@@ -1,0 +1,110 @@
+import type { ComponentType } from 'react'
+import type {
+  CostItem,
+  ElementPlacement,
+  ElementRecord,
+  QuantityLineItem,
+  Vec2,
+  Vec3,
+} from '@/types'
+
+export interface PropertyField {
+  key: string
+  label: string
+  type: 'number' | 'text' | 'color' | 'select'
+  unit?: string
+  min?: number
+  max?: number
+  step?: number
+  options?: { value: string; label: string }[]
+}
+
+export interface QuantifyContext {
+  elements: ElementRecord[]
+  catalog: CostItem[]
+  getRelated: (elementId: string) => ElementRecord[]
+  getByHost: (hostId: string) => ElementRecord[]
+}
+
+export interface ElementGeometry {
+  vertices?: Vec2[]
+  height?: number
+  thickness?: number
+  start?: Vec3
+  end?: Vec3
+}
+
+export interface CreateElementArgs {
+  props?: Record<string, unknown>
+  transform?: Partial<ElementRecord['transform']>
+  relations?: ElementRecord['relations']
+  placement?: ElementPlacement
+  name?: string
+}
+
+export interface ToolPointerEvent {
+  point: Vec3
+  snapped: Vec2
+  button: number
+  shiftKey: boolean
+  elementId?: string
+  nativeEvent: PointerEvent
+}
+
+export interface ToolSession {
+  toolId: string
+  draftVertices: Vec2[]
+  measurePoints: Vec2[]
+  preview?: Record<string, unknown>
+}
+
+export interface ToolDefinition {
+  id: string
+  label: string
+  icon: string
+  elementType?: string
+  cursor?: string
+  onActivate?: () => void
+  onDeactivate?: () => void
+  onPointerDown?: (event: ToolPointerEvent, session: ToolSession) => void
+  onPointerMove?: (event: ToolPointerEvent, session: ToolSession) => void
+  onKeyDown?: (event: KeyboardEvent, session: ToolSession) => void
+}
+
+export interface ElementRenderProps {
+  element: ElementRecord
+  selected: boolean
+  onSelect: (id: string, point?: Vec3, nativeEvent?: Event) => void
+}
+
+export interface ElementModule {
+  type: string
+  label: string
+  defaultProps: Record<string, unknown>
+  defaultName: (index: number) => string
+  create: (args: CreateElementArgs) => Omit<ElementRecord, 'id' | 'meta'>
+  update?: (element: ElementRecord, patch: Partial<ElementRecord>) => ElementRecord
+  validate?: (element: ElementRecord) => string | null
+  geometry: (element: ElementRecord) => ElementGeometry
+  quantify: (element: ElementRecord, ctx: QuantifyContext) => QuantityLineItem[]
+  propertiesSchema: PropertyField[]
+  tools?: ToolDefinition[]
+  Render: ComponentType<ElementRenderProps>
+}
+
+export type BuiltinToolId =
+  | 'select'
+  | 'measure'
+  | 'edit'
+  | 'delete'
+  | 'floor.draw'
+  | 'wall.draw'
+  | 'ceiling.create'
+  | 'door.place'
+  | 'window.place'
+
+/** Future extension hooks — not implemented in v1 */
+export interface FutureExtensionSlot {
+  /** Pillars, beams, stairs, roofs, MEP, furniture, IFC/DXF, AI plan import */
+  reserved: true
+}

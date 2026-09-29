@@ -1,0 +1,109 @@
+import type { SVGProps } from 'react'
+
+type IconProps = SVGProps<SVGSVGElement>
+
+const base = {
+  width: 22,
+  height: 22,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.75,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+}
+
+export function IconFloor(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 18V8l8-4 8 4v10l-8 4-8-4z" />
+      <path d="M4 8l8 4 8-4M12 12v10" />
+    </svg>
+  )
+}
+
+export function IconWall(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M4 10h16M4 16h16M10 4v16" />
+    </svg>
+  )
+}
+
+export function IconCeiling(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 14h18" />
+      <path d="M5 14V9l7-4 7 4v5" />
+      <path d="M9 14v4M15 14v4" />
+    </svg>
+  )
+}
+
+export function IconDoor(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6 20V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V20" />
+      <path d="M6 20h12" />
+      <circle cx="15" cy="12" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+export function IconWindow(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M12 5v14M4 12h16" />
+    </svg>
+  )
+}
+
+export function IconMeasure(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 7h16v4H4z" />
+      <path d="M8 7v4M12 7v2M16 7v4" />
+      <path d="M6 15l12 4" />
+    </svg>
+  )
+}
+
+export function IconEdit(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+      <path d="M13 7l4 4" />
+    </svg>
+  )
+}
+
+export function IconDelete(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 8h14M10 8V6h4v2M7 8l1 12h8l1-12" />
+    </svg>
+  )
+}
+
+const MAP = {
+  floor: IconFloor,
+  wall: IconWall,
+  ceiling: IconCeiling,
+  door: IconDoor,
+  window: IconWindow,
+  measure: IconMeasure,
+  edit: IconEdit,
+  delete: IconDelete,
+  select: IconEdit,
+} as const
+
+export function ToolIcon({ name, className = '' }: { name: string; className?: string }) {
+  const Cmp = MAP[name as keyof typeof MAP] ?? IconEdit
+  return (
+    <span className={`inline-flex h-7 w-7 items-center justify-center ${className}`}>
+      <Cmp />
+    </span>
+  )
+}
