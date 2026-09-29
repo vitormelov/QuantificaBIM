@@ -61,3 +61,85 @@ export function projectOntoWall(
   const dist = distance2(point, onWall)
   return { t, dist, point: onWall }
 }
+
+/** Axis-aligned box in the wall's local frame: z along the wall (start → end), y up from the base. */
+export interface WallBox {
+  z0: number
+  z1: number
+  y0: number
+  y1: number
+}
+
+const JOIN_EPS = 0.02
+
+/** Vertical/horizontal span of every door/window hosted by this wall, in wall-local coordinates. */
+export function wallOpeningSpans(wall: ElementRecord, elements: ElementRecord[]): WallBox[] {
+  const w = getWallProps(wall)
+  const length = wallLength(w.start, w.end)
+  const spans: WallBox[] = []
+  for (const el of elements) {
+    if (el.relations.hostId !== wall.id) continue
+    const width = Number(el.props.width ?? 0.8)
+    const height = Number(el.props.height ?? 2.1)
+    const sill = el.type === 'window' ? Number(el.props.sill ?? 1) : 0
+    const center = (Number(el.props.offset ?? 0.5) - 0.5) * length
+    spans.push({
+      z0: Math.max(-length / 2, center - width / 2),
+      z1: Math.min(length / 2, center + width / 2),
+      y0: Math.max(0, sill),
+      y1: Math.min(w.height, sill + height),
+    })
+  }
+  return spans.sort((a, b) => a.z0 - b.z0)
+}
+
+/**
+ * How far to extend each wall end so L/T corners close without a notch.
+ * Only ends that touch another wall on the same level are extended.
+ */
+export function wallEndExtensions(wall: ElementRecord, elements: ElementRecord[]): [number, number] {
+  const w = getWallProps(wall)
+  const half = w.thickness / 2
+  const touches = (p: Vec2) =>
+    elements.some((other) => {
+      if (other.id === wall.id || other.type !== 'wall') return false
+      if (other.placement.levelId !== wall.placement.levelId) return false
+      const o = getWallProps(other)
+      return projectOntoWall(p, o.start, o.end).dist < JOIN_EPS
+    })
+  return [touches(w.start) ? half : 0, touches(w.end) ? half : 0]
+}
+
+/** Split a wall into solid boxes around its openings. */
+export function buildWallBoxes(
+  length: number,
+  height: number,
+  openings: WallBox[],
+  extStart = 0,
+  extEnd = 0,
+): WallBox[] {
+  const boxes: WallBox[] = []
+  let cursor = -length / 2 - extStart
+  for (const op of openings) {
+    const z0 = Math.max(op.z0, cursor)
+    if (op.z1 <= z0) continue
+    if (z0 > cursor) boxes.push({ z0: cursor, z1: z0, y0: 0, y1: height })
+    if (op.y0 > 0) boxes.push({ z0, z1: op.z1, y0: 0, y1: op.y0 })
+    if (op.y1 < height) boxes.push({ z0, z1: op.z1, y0: op.y1, y1: height })
+    cursor = op.z1
+  }
+  const end = length / 2 + extEnd
+  if (end > cursor) boxes.push({ z0: cursor, z1: end, y0: 0, y1: height })
+  return boxes.filter((b) => b.z1 - b.z0 > 1e-4 && b.y1 - b.y0 > 1e-4)
+}
+
+/** True when segment a→b lies on top of an existing wall (both ends on it). */
+export function segmentCoveredByWall(a: Vec2, b: Vec2, walls: ElementRecord[]): boolean {
+  return walls.some((wall) => {
+    const w = getWallProps(wall)
+    return (
+      projectOntoWall(a, w.start, w.end).dist < JOIN_EPS &&
+      projectOntoWall(b, w.start, w.end).dist < JOIN_EPS
+    )
+  })
+}

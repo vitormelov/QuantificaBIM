@@ -1,13 +1,16 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { Outlines } from '@react-three/drei'
-import type { ElementModule } from '@/engine/types'
-import { lineFromCatalog } from '@/engine/quantify'
+import type { ElementModule, ElementRenderProps } from '@/engine/types'
+import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
-import type { ElementRecord, Vec2 } from '@/types'
+import type { Vec2 } from '@/types'
 import {
+  buildWallBoxes,
   getWallProps,
   wallCenter,
+  wallEndExtensions,
   wallLength,
+  wallOpeningSpans,
   wallYaw,
 } from '@/geometry/wall'
 import { useEditorStore } from '@/store/editorStore'
@@ -15,38 +18,58 @@ import { pointsEqual, distance2 } from '@/geometry/polygon'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
+import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
 
-function WallMesh({
-  element,
-  selected,
-  onSelect,
-}: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string, point?: [number, number, number], nativeEvent?: Event) => void
-}) {
+const MATERIAL_CODES: Record<string, string> = {
+  bloco_ceramico: '04.010.001',
+  bloco_concreto: '04.010.010',
+  tijolo: '04.010.020',
+}
+
+/** Finish lines applied to both faces of the wall */
+const FINISH_CODES: Record<string, string[]> = {
+  reboco: ['04.020.001', '04.020.010', '09.002.001', '09.001.001'],
+  gesso: ['04.020.020', '09.001.001'],
+  aparente: ['09.003.001'],
+}
+
+function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
+  const elements = useEditorStore((s) => s.elements)
   const { start, end, height, thickness, color } = getWallProps(element)
   const length = wallLength(start, end)
+
+  const boxes = useMemo(() => {
+    const [extStart, extEnd] = wallEndExtensions(element, elements)
+    return buildWallBoxes(length, height, wallOpeningSpans(element, elements), extStart, extEnd)
+  }, [element, elements, length, height])
+
   if (length < 0.01) return null
 
   const center = wallCenter(start, end)
   const yaw = wallYaw(start, end)
 
   return (
-    <mesh
-      position={[center[0], baseY + height / 2, center[2]]}
+    <group
+      position={[center[0], baseY, center[2]]}
       rotation={[0, yaw, 0]}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect(element.id, [e.point.x, e.point.y, e.point.z], e.nativeEvent)
-      }}
+      onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
-      <boxGeometry args={[thickness, height, length]} />
-      <meshStandardMaterial color={color} roughness={0.9} metalness={0} />
-      {selected && <Outlines thickness={2.5} color="#2563eb" />}
-    </mesh>
+      {boxes.map((b, i) => (
+        <mesh key={i} position={[0, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]}>
+          <boxGeometry args={[thickness, b.y1 - b.y0, b.z1 - b.z0]} />
+          <meshStandardMaterial
+            key={materialKey(ghost)}
+            color={color}
+            roughness={0.9}
+            metalness={0}
+            {...ghostMaterial(ghost)}
+          />
+          {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+        </mesh>
+      ))}
+    </group>
   )
 }
 
@@ -109,25 +132,18 @@ export const wallModule: ElementModule = {
     const grossArea = length * w.height
     const netArea = Math.max(0, grossArea - openingArea)
     const bothFaces = netArea * 2
-    const volume = netArea * w.thickness
-    // Blocos ~12.5/m² for 9x19x19 with joints
-    const blocks = netArea * 12.5
-    const mortarM3 = volume * 0.18
+    const mortarM3 = netArea * w.thickness * 0.18
 
-    const items = [
-      lineFromCatalog(ctx.catalog, '04.010.001', netArea, 'parede', el.id, el.type),
-      lineFromCatalog(ctx.catalog, '04.020.001', bothFaces, 'parede', el.id, el.type),
-      lineFromCatalog(ctx.catalog, '04.020.010', bothFaces, 'parede', el.id, el.type),
-      lineFromCatalog(ctx.catalog, '09.002.001', bothFaces, 'parede', el.id, el.type),
-      lineFromCatalog(ctx.catalog, '09.001.001', bothFaces, 'parede', el.id, el.type),
+    const materialCode = MATERIAL_CODES[w.material] ?? MATERIAL_CODES.bloco_ceramico
+    const finishCodes = FINISH_CODES[w.finish] ?? FINISH_CODES.reboco
+
+    return compactLines([
+      primaryLine(lineFromCatalog(ctx.catalog, materialCode, netArea, 'parede', el.id, el.type)),
       lineFromCatalog(ctx.catalog, '04.030.001', mortarM3, 'parede', el.id, el.type),
-    ]
-
-    // Extra synthetic quantity for blocks as informational line using alvenaria already;
-    // expose block count via a zero-price style by reusing alvenaria (already m²).
-    void blocks
-
-    return items.filter(Boolean) as NonNullable<(typeof items)[number]>[]
+      ...finishCodes.map((code) =>
+        lineFromCatalog(ctx.catalog, code, bothFaces, 'parede', el.id, el.type),
+      ),
+    ])
   },
   propertiesSchema: [
     { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 2, max: 6, step: 0.05 },
@@ -145,12 +161,12 @@ export const wallModule: ElementModule = {
     },
     {
       key: 'finish',
-      label: 'Acabamento',
+      label: 'Acabamento (2 faces)',
       type: 'select',
       options: [
-        { value: 'reboco', label: 'Reboco' },
-        { value: 'gesso', label: 'Gesso' },
-        { value: 'aparente', label: 'Aparente' },
+        { value: 'reboco', label: 'Chapisco + reboco + massa + pintura' },
+        { value: 'gesso', label: 'Gesso liso + pintura' },
+        { value: 'aparente', label: 'Aparente (hidrofugante)' },
       ],
     },
   ],
@@ -160,21 +176,20 @@ export const wallModule: ElementModule = {
       label: 'Parede',
       icon: 'wall',
       elementType: 'wall',
+      /** Chained drawing: each click ends one wall and starts the next. Esc finishes. */
       onPointerDown: (event) => {
-        if (!acceptDrawClick(event.snapped)) return
+        if (!acceptDrawClick(event.snapped, 150)) return
 
         const store = useEditorStore.getState()
         const pt = event.snapped
-        const verts = store.draftVertices
+        const chain = store.draftVertices
 
-        if (verts.length === 0) {
+        if (chain.length === 0) {
           store.setDraftVertices([pt])
           return
         }
 
-        const start = verts[0]
-        // Same snap or too short: ignore (avoids ghost second point)
-        if (pointsEqual(start, pt, 0.15)) return
+        const start = chain[chain.length - 1]
         if (distance2(start, pt) < 0.25) return
 
         const count = store.elements.filter((e) => e.type === 'wall').length + 1
@@ -184,8 +199,13 @@ export const wallModule: ElementModule = {
             props: { start, end: pt },
           }),
         )
-        store.setDraftVertices([])
-        store.setActiveTool('select')
+
+        // Clicking the chain's first point closes the loop and ends the chain.
+        if (chain.length >= 2 && pointsEqual(pt, chain[0], 0.05)) {
+          store.setDraftVertices([])
+          return
+        }
+        store.setDraftVertices([...chain, pt])
       },
     },
   ],

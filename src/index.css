@@ -69,3 +69,17 @@ textarea {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+@media print {
+  #root {
+    display: none;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}

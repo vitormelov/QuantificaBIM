@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Outlines } from '@react-three/drei'
-import type { ElementModule } from '@/engine/types'
-import { lineFromCatalog } from '@/engine/quantify'
+import type { ElementModule, ElementRenderProps } from '@/engine/types'
+import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import {
   centroid2,
@@ -16,6 +16,14 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { createHorizontalShape } from '@/geometry/shape'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
+import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+
+/** Floor finish -> [piso code, rodapé code] */
+const FINISH_CODES: Record<string, [string, string]> = {
+  ceramica: ['08.001.001', '08.020.001'],
+  porcelanato: ['08.001.010', '08.020.010'],
+  cimento: ['08.001.020', '08.020.020'],
+}
 
 export interface FloorProps {
   vertices: Vec2[]
@@ -33,15 +41,7 @@ export function getFloorProps(el: ElementRecord): FloorProps {
   }
 }
 
-function FloorMesh({
-  element,
-  selected,
-  onSelect,
-}: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string, point?: [number, number, number], nativeEvent?: Event) => void
-}) {
+function FloorMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const { vertices, thickness, color } = getFloorProps(element)
   if (vertices.length < 3) return null
@@ -52,10 +52,7 @@ function FloorMesh({
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, baseY + 0.001, 0]}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect(element.id, [e.point.x, e.point.y, e.point.z], e.nativeEvent)
-      }}
+      onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
       <extrudeGeometry
@@ -67,8 +64,8 @@ function FloorMesh({
           },
         ]}
       />
-      <meshStandardMaterial color={color} roughness={0.85} metalness={0} />
-      {selected && <Outlines thickness={3} color="#2563eb" />}
+      <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.85} metalness={0} {...ghostMaterial(ghost)} />
+      {selected && <Outlines thickness={3} color={SELECTION_COLOR} />}
     </mesh>
   )
 }
@@ -116,18 +113,15 @@ export const floorModule: ElementModule = {
     return { vertices, thickness }
   },
   quantify: (el, ctx) => {
-    const { vertices, thickness } = getFloorProps(el)
+    const { vertices, finish } = getFloorProps(el)
     const area = polygonArea(vertices)
     const perimeter = polygonPerimeter(vertices)
-    const items = [
-      lineFromCatalog(ctx.catalog, '08.001.001', area, 'piso', el.id, el.type),
+    const [floorCode, skirtingCode] = FINISH_CODES[finish] ?? FINISH_CODES.ceramica
+    return compactLines([
       lineFromCatalog(ctx.catalog, '08.002.010', area, 'piso', el.id, el.type),
-      lineFromCatalog(ctx.catalog, '08.020.001', perimeter, 'rodapé', el.id, el.type),
-    ]
-    if (thickness > 0) {
-      // volume tracked via contrapiso area already; optional
-    }
-    return items.filter(Boolean) as NonNullable<(typeof items)[number]>[]
+      primaryLine(lineFromCatalog(ctx.catalog, floorCode, area, 'piso', el.id, el.type)),
+      primaryLine(lineFromCatalog(ctx.catalog, skirtingCode, perimeter, 'rodapé', el.id, el.type)),
+    ])
   },
   propertiesSchema: [
     { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.05, max: 0.5, step: 0.01 },
@@ -158,7 +152,7 @@ export const floorModule: ElementModule = {
 
         if (verts.length >= 3 && pointsEqual(pt, verts[0], 0.3)) {
           if (isSelfIntersecting(verts)) {
-            console.warn('Polígono inválido')
+            store.notify('Polígono inválido: as bordas do piso se cruzam')
             return
           }
           const count = store.elements.filter((e) => e.type === 'floor').length + 1
@@ -169,7 +163,6 @@ export const floorModule: ElementModule = {
             }),
           )
           store.setDraftVertices([])
-          store.setActiveTool('select')
           return
         }
 

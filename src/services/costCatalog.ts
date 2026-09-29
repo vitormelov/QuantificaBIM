@@ -1,5 +1,5 @@
 import { COST_CATALOG } from '@/data/costCatalog'
-import type { CostItem } from '@/types'
+import type { BudgetSettings, CostItem } from '@/types'
 
 /** Serviço de catálogo — hoje seed local; depois conecta à SEINFRA */
 export const costCatalogService = {
@@ -13,5 +13,16 @@ export const costCatalogService = {
 
   findByCode(code: string): CostItem | undefined {
     return COST_CATALOG.find((c) => c.code === code)
+  },
+
+  /** Catalog with the project's price overrides applied (basePrice keeps the original). */
+  withOverrides(budget?: BudgetSettings): CostItem[] {
+    const overrides = budget?.priceOverrides ?? {}
+    return COST_CATALOG.map((item) => {
+      const override = overrides[item.code]
+      return override != null && Number.isFinite(override)
+        ? { ...item, unitPrice: override, basePrice: item.unitPrice }
+        : { ...item, basePrice: item.unitPrice }
+    })
   },
 }

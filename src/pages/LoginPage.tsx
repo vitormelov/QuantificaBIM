@@ -7,20 +7,23 @@ import { useEditorStore } from '@/store/editorStore'
 export function LoginPage() {
   const navigate = useNavigate()
   const setUser = useEditorStore((s) => s.setUser)
-  const [email, setEmail] = useState('dev@quantifica.local')
-  const [password, setPassword] = useState('quantifica123')
+  // Local mode accepts anything, so prefill for a one-click start.
+  const [email, setEmail] = useState(isFirebaseConfigured ? '' : 'dev@quantifica.local')
+  const [password, setPassword] = useState(isFirebaseConfigured ? '' : 'quantifica123')
   const [mode, setMode] = useState<'in' | 'up'>('in')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Already signed in (Firebase restores the session asynchronously) → skip the form.
   useEffect(() => {
-    if (!isFirebaseConfigured) {
-      const user = authService.getLocalUser()
+    if (!isFirebaseConfigured) return
+    return authService.subscribe((user) => {
       if (user) {
         setUser(user)
+        navigate('/projetos', { replace: true })
       }
-    }
-  }, [setUser])
+    })
+  }, [setUser, navigate])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -34,7 +37,7 @@ export function LoginPage() {
       setUser(user)
       navigate('/projetos')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha na autenticação')
+      setError(authErrorMessage(err))
     } finally {
       setLoading(false)
     }
@@ -107,4 +110,16 @@ export function LoginPage() {
       </div>
     </div>
   )
+}
+
+function authErrorMessage(err: unknown): string {
+  const code = (err as { code?: string } | null)?.code ?? ''
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+    return 'E-mail ou senha incorretos'
+  }
+  if (code.includes('email-already-in-use')) return 'Já existe uma conta com esse e-mail'
+  if (code.includes('weak-password')) return 'A senha precisa ter pelo menos 6 caracteres'
+  if (code.includes('too-many-requests')) return 'Muitas tentativas. Aguarde um pouco e tente de novo'
+  if (code.includes('network')) return 'Sem conexão com o servidor'
+  return err instanceof Error ? err.message : 'Falha na autenticação'
 }

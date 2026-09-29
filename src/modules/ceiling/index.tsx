@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Outlines } from '@react-three/drei'
-import type { ElementModule } from '@/engine/types'
-import { lineFromCatalog } from '@/engine/quantify'
+import type { ElementModule, ElementRenderProps } from '@/engine/types'
+import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { getFloorProps } from '@/modules/floor'
@@ -11,12 +11,14 @@ import { createHorizontalShape } from '@/geometry/shape'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import * as THREE from 'three'
+import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
 
 export interface CeilingProps {
   vertices: Vec2[]
   height: number
   thickness: number
   color: string
+  model: string
 }
 
 export function getCeilingProps(el: ElementRecord): CeilingProps {
@@ -25,18 +27,11 @@ export function getCeilingProps(el: ElementRecord): CeilingProps {
     height: Number(el.props.height ?? 2.7),
     thickness: Number(el.props.thickness ?? 0.02),
     color: String(el.props.color ?? '#f5f5f4'),
+    model: String(el.props.model ?? 'gesso'),
   }
 }
 
-function CeilingMesh({
-  element,
-  selected,
-  onSelect,
-}: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string, point?: [number, number, number], nativeEvent?: Event) => void
-}) {
+function CeilingMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const { vertices, height, thickness, color } = getCeilingProps(element)
   if (vertices.length < 3) return null
@@ -47,15 +42,12 @@ function CeilingMesh({
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, baseY + height, 0]}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect(element.id, [e.point.x, e.point.y, e.point.z], e.nativeEvent)
-      }}
+      onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
       <extrudeGeometry args={[shape, { depth: thickness, bevelEnabled: false }]} />
-      <meshStandardMaterial color={color} roughness={0.95} metalness={0} side={THREE.DoubleSide} />
-      {selected && <Outlines thickness={2.5} color="#2563eb" />}
+      <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.95} metalness={0} side={THREE.DoubleSide} {...ghostMaterial(ghost)} />
+      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
     </mesh>
   )
 }
@@ -70,6 +62,7 @@ export const ceilingModule: ElementModule = {
     height: 2.7,
     thickness: 0.02,
     color: '#f5f5f4',
+    model: 'gesso',
   },
   defaultName: (i) => `Forro ${i}`,
   create: ({ props, name, relations, placement }) => ({
@@ -85,14 +78,27 @@ export const ceilingModule: ElementModule = {
     return { vertices: c.vertices, height: c.height, thickness: c.thickness }
   },
   quantify: (el, ctx) => {
-    const { vertices } = getCeilingProps(el)
+    const { vertices, model } = getCeilingProps(el)
     const area = polygonArea(vertices)
-    const items = [
-      lineFromCatalog(ctx.catalog, '08.010.001', area, 'forro', el.id, el.type),
-    ]
-    return items.filter(Boolean) as NonNullable<(typeof items)[number]>[]
+    return compactLines(
+      model === 'pvc'
+        ? [primaryLine(lineFromCatalog(ctx.catalog, '08.010.010', area, 'forro', el.id, el.type))]
+        : [
+            primaryLine(lineFromCatalog(ctx.catalog, '08.010.001', area, 'forro', el.id, el.type)),
+            lineFromCatalog(ctx.catalog, '09.001.010', area, 'forro', el.id, el.type),
+          ],
+    )
   },
   propertiesSchema: [
+    {
+      key: 'model',
+      label: 'Tipo',
+      type: 'select',
+      options: [
+        { value: 'gesso', label: 'Gesso acartonado + pintura' },
+        { value: 'pvc', label: 'PVC em réguas' },
+      ],
+    },
     { key: 'height', label: 'Altura acima do pavimento', type: 'number', unit: 'm', min: 2.2, max: 5, step: 0.05 },
     { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.01, max: 0.1, step: 0.005 },
     { key: 'color', label: 'Cor', type: 'color' },
@@ -103,16 +109,19 @@ export const ceilingModule: ElementModule = {
       label: 'Forro',
       icon: 'ceiling',
       elementType: 'ceiling',
-      onActivate: () => {
-        // handled by UI button when floor selected; tool still selectable
-      },
-      onPointerDown: () => {
+      /** Click a floor to create the ceiling over it */
+      onPointerDown: (event) => {
         const store = useEditorStore.getState()
-        const selected = store.elements.find(
-          (e) => store.selectedIds.includes(e.id) && e.type === 'floor',
-        )
-        if (!selected) return
-        createCeilingFromFloor(selected)
+        const clicked = store.elements.find((e) => e.id === event.elementId)
+        const floor =
+          clicked?.type === 'floor'
+            ? clicked
+            : store.elements.find((e) => store.selectedIds.includes(e.id) && e.type === 'floor')
+        if (!floor) {
+          store.notify('Clique sobre um piso para criar o forro')
+          return
+        }
+        createCeilingFromFloor(floor)
       },
     },
   ],
@@ -129,6 +138,7 @@ export function createCeilingFromFloor(floor: ElementRecord) {
   )
   if (existing) {
     store.selectOne(existing.id)
+    store.notify('Esse piso já tem forro')
     return
   }
 
@@ -141,5 +151,4 @@ export function createCeilingFromFloor(floor: ElementRecord) {
       placement: { ...floor.placement },
     }),
   )
-  store.setActiveTool('select')
 }

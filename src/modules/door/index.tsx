@@ -1,19 +1,14 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import { Outlines } from '@react-three/drei'
-import type { ElementModule } from '@/engine/types'
-import { lineFromCatalog } from '@/engine/quantify'
+import type { ElementModule, ElementRenderProps, ToolPointerEvent } from '@/engine/types'
+import { compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
-import {
-  getWallProps,
-  projectOntoWall,
-  wallNormal,
-  wallYaw,
-  wallLength,
-} from '@/geometry/wall'
+import { getWallProps, projectOntoWall, wallYaw, wallLength } from '@/geometry/wall'
 import { useEditorStore } from '@/store/editorStore'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
+import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
 
 export interface OpeningProps {
   width: number
@@ -21,134 +16,199 @@ export interface OpeningProps {
   sill: number
   offset: number
   color: string
+  model: string
 }
 
 export function getOpeningProps(el: ElementRecord): OpeningProps {
+  const isWindow = el.type === 'window'
   return {
-    width: Number(el.props.width ?? 0.8),
-    height: Number(el.props.height ?? 2.1),
-    sill: Number(el.props.sill ?? 0),
+    width: Number(el.props.width ?? (isWindow ? 1.2 : 0.8)),
+    height: Number(el.props.height ?? (isWindow ? 1 : 2.1)),
+    sill: isWindow ? Number(el.props.sill ?? 1) : 0,
     offset: Number(el.props.offset ?? 0.5),
-    color: String(el.props.color ?? '#78716c'),
+    color: String(el.props.color ?? (isWindow ? '#93c5fd' : '#78716c')),
+    model: String(el.props.model ?? (isWindow ? 'correr' : 'madeira')),
   }
 }
+
+/** Snap step along the wall when placing openings (m) */
+const OPENING_STEP = 0.05
 
 function placeOpeningOnWall(
   type: 'door' | 'window',
   wall: ElementRecord,
   clickPoint: Vec2,
-  defaults: { width: number; height: number; sill: number },
 ) {
   const store = useEditorStore.getState()
+  const mod = type === 'door' ? doorModule : windowModule
+  const defaults = mod.defaultProps as { width: number; height: number }
   const w = getWallProps(wall)
   const length = wallLength(w.start, w.end)
-  if (length < 0.3) return
+  if (length < defaults.width + 0.1) {
+    store.notify('Parede curta demais para essa abertura')
+    return
+  }
 
   const proj = projectOntoWall(clickPoint, w.start, w.end)
   const halfW = defaults.width / 2
-  const minT = halfW / length
-  const maxT = 1 - halfW / length
-  const t = Math.max(minT, Math.min(maxT, proj.t))
+  const along = Math.round((proj.t * length) / OPENING_STEP) * OPENING_STEP
+  const center = Math.max(halfW + 0.05, Math.min(length - halfW - 0.05, along))
+
+  const overlaps = store.elements.some((e) => {
+    if (e.relations.hostId !== wall.id) return false
+    const op = getOpeningProps(e)
+    const c = op.offset * length
+    return Math.abs(c - center) < op.width / 2 + halfW
+  })
+  if (overlaps) {
+    store.notify('Já existe uma abertura nesse trecho da parede')
+    return
+  }
 
   const count = store.elements.filter((e) => e.type === type).length + 1
-  const name = type === 'door' ? `Porta ${count}` : `Janela ${count}`
-  const mod = type === 'door' ? doorModule : windowModule
-
   store.addElement(
     mod.create({
-      name,
-      props: {
-        ...defaults,
-        offset: t,
-        color: type === 'door' ? '#78716c' : '#93c5fd',
-      },
+      name: mod.defaultName(count),
+      props: { offset: center / length },
       relations: { hostId: wall.id },
       placement: { ...wall.placement },
     }),
   )
-  store.setActiveTool('select')
+}
+
+function Part({
+  position,
+  size,
+  color,
+  selected,
+  ghost,
+  opacity = 1,
+  metalness = 0.05,
+}: {
+  position: [number, number, number]
+  size: [number, number, number]
+  color: string
+  selected: boolean
+  ghost?: boolean
+  opacity?: number
+  metalness?: number
+}) {
+  return (
+    <mesh position={position}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial
+        key={materialKey(ghost)}
+        color={color}
+        roughness={0.55}
+        metalness={metalness}
+        {...ghostMaterial(ghost, opacity)}
+      />
+      {selected && <Outlines thickness={2} color={SELECTION_COLOR} />}
+    </mesh>
+  )
 }
 
 function OpeningMesh({
   element,
   selected,
+  ghost,
   onSelect,
   kind,
-}: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string, point?: [number, number, number], nativeEvent?: Event) => void
-  kind: 'door' | 'window'
-}) {
-  const storeElements = useEditorStore((s) => s.elements)
-  const host = storeElements.find((e) => e.id === element.relations.hostId)
+}: ElementRenderProps & { kind: 'door' | 'window' }) {
+  const host = useEditorStore((s) => s.elements.find((e) => e.id === element.relations.hostId))
   const hostBaseY = useElementBaseY(host ?? element)
   if (!host) return null
 
   const w = getWallProps(host)
   const op = getOpeningProps(element)
-  const t = op.offset
-  const x = w.start[0] + (w.end[0] - w.start[0]) * t
-  const z = w.start[1] + (w.end[1] - w.start[1]) * t
+  const x = w.start[0] + (w.end[0] - w.start[0]) * op.offset
+  const z = w.start[1] + (w.end[1] - w.start[1]) * op.offset
   const yaw = wallYaw(w.start, w.end)
-  const n = wallNormal(w.start, w.end)
-  const push = w.thickness / 2 + 0.01
+  const y = hostBaseY + op.sill + op.height / 2
+  const depth = w.thickness + 0.02
+  const f = 0.05 // frame profile
+  const common = { selected, ghost }
 
-  const y =
-    kind === 'door'
-      ? hostBaseY + op.height / 2
-      : hostBaseY + op.sill + op.height / 2
+  let parts: ReactNode
+  if (kind === 'door') {
+    const frame = '#e7e5e4'
+    parts = (
+      <>
+        <Part {...common} position={[0, 0, -op.width / 2 + f / 2]} size={[depth, op.height, f]} color={frame} />
+        <Part {...common} position={[0, 0, op.width / 2 - f / 2]} size={[depth, op.height, f]} color={frame} />
+        <Part {...common} position={[0, op.height / 2 - f / 2, 0]} size={[depth, f, op.width]} color={frame} />
+        <Part
+          {...common}
+          position={[0, -f / 2, 0]}
+          size={[0.04, op.height - f, op.width - 2 * f]}
+          color={op.color}
+        />
+        <Part
+          {...common}
+          position={[0, 0, op.width / 2 - f - 0.1]}
+          size={[0.1, 0.03, 0.12]}
+          color="#a8a29e"
+          metalness={0.8}
+        />
+      </>
+    )
+  } else {
+    const frame = '#f1f5f9'
+    parts = (
+      <>
+        <Part {...common} position={[0, 0, -op.width / 2 + f / 2]} size={[0.08, op.height, f]} color={frame} metalness={0.4} />
+        <Part {...common} position={[0, 0, op.width / 2 - f / 2]} size={[0.08, op.height, f]} color={frame} metalness={0.4} />
+        <Part {...common} position={[0, op.height / 2 - f / 2, 0]} size={[0.08, f, op.width]} color={frame} metalness={0.4} />
+        <Part {...common} position={[0, -op.height / 2 + f / 2, 0]} size={[0.08, f, op.width]} color={frame} metalness={0.4} />
+        {op.model === 'correr' && (
+          <Part {...common} position={[0, 0, 0]} size={[0.08, op.height - 2 * f, 0.04]} color={frame} metalness={0.4} />
+        )}
+        {op.model === 'maxim_ar' && (
+          <Part {...common} position={[0, 0, 0]} size={[0.08, 0.04, op.width - 2 * f]} color={frame} metalness={0.4} />
+        )}
+        <Part
+          {...common}
+          position={[0, 0, 0]}
+          size={[0.02, op.height - 2 * f, op.width - 2 * f]}
+          color={op.color}
+          opacity={0.4}
+          metalness={0.3}
+        />
+        <Part
+          {...common}
+          position={[0, -op.height / 2 - 0.015, 0]}
+          size={[w.thickness + 0.06, 0.03, op.width + 0.06]}
+          color="#d6d3d1"
+        />
+      </>
+    )
+  }
 
   return (
-    <mesh
-      position={[x + n[0] * push, y, z + n[1] * push]}
+    <group
+      position={[x, y, z]}
       rotation={[0, yaw, 0]}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect(element.id, [e.point.x, e.point.y, e.point.z], e.nativeEvent)
-      }}
+      onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
-      <boxGeometry args={[0.04, op.height, op.width]} />
-      <meshStandardMaterial
-        color={op.color}
-        roughness={0.6}
-        metalness={kind === 'window' ? 0.3 : 0.05}
-        transparent={kind === 'window'}
-        opacity={kind === 'window' ? 0.55 : 1}
-      />
-      {selected && <Outlines thickness={2} color="#2563eb" />}
-      {kind === 'door' && (
-        <mesh position={[0, -op.height / 2 + 0.02, 0]}>
-          <boxGeometry args={[w.thickness + 0.02, 0.04, op.width]} />
-          <meshStandardMaterial color="#57534e" />
-        </mesh>
-      )}
-    </mesh>
+      {parts}
+    </group>
   )
 }
 
-const DoorRender = memo(function DoorRender(props: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string) => void
-}) {
+const DoorRender = memo(function DoorRender(props: ElementRenderProps) {
   return <OpeningMesh {...props} kind="door" />
 })
 
-const WindowRender = memo(function WindowRender(props: {
-  element: ElementRecord
-  selected: boolean
-  onSelect: (id: string) => void
-}) {
+const WindowRender = memo(function WindowRender(props: ElementRenderProps) {
   return <OpeningMesh {...props} kind="window" />
 })
 
-function findWallAtPoint(point: Vec2, elements: ElementRecord[]): ElementRecord | null {
+function findWallAtPoint(point: Vec2, elements: ElementRecord[], levelId: string | null): ElementRecord | null {
   let best: ElementRecord | null = null
   let bestDist = 0.4
   for (const el of elements) {
-    if (el.type !== 'wall') continue
+    if (el.type !== 'wall' || el.placement.levelId !== levelId) continue
     const w = getWallProps(el)
     const proj = projectOntoWall(point, w.start, w.end)
     if (proj.dist < bestDist) {
@@ -159,6 +219,25 @@ function findWallAtPoint(point: Vec2, elements: ElementRecord[]): ElementRecord 
   return best
 }
 
+function openingTool(type: 'door' | 'window') {
+  return (event: ToolPointerEvent) => {
+    const store = useEditorStore.getState()
+    let wall: ElementRecord | null = null
+    if (event.elementId) {
+      const el = store.elements.find((e) => e.id === event.elementId)
+      if (el?.type === 'wall') wall = el
+    }
+    // Use the raw click point (not the grid) so the opening lands where the user clicked.
+    const clickPoint: Vec2 = [event.point[0], event.point[2]]
+    if (!wall) wall = findWallAtPoint(clickPoint, store.elements, store.activeLevelId)
+    if (!wall) {
+      store.notify('Clique sobre uma parede')
+      return
+    }
+    placeOpeningOnWall(type, wall, clickPoint)
+  }
+}
+
 export const doorModule: ElementModule = {
   type: 'door',
   label: 'Porta',
@@ -167,7 +246,8 @@ export const doorModule: ElementModule = {
     height: 2.1,
     sill: 0,
     offset: 0.5,
-    color: '#78716c',
+    color: '#a16207',
+    model: 'madeira',
   },
   defaultName: (i) => `Porta ${i}`,
   create: ({ props, name, relations, placement }) => ({
@@ -183,14 +263,25 @@ export const doorModule: ElementModule = {
     return { height: op.height, thickness: op.width }
   },
   quantify: (el, ctx) => {
-    const items = [
-      lineFromCatalog(ctx.catalog, '07.001.001', 1, 'porta', el.id, el.type),
-    ]
-    return items.filter(Boolean) as NonNullable<(typeof items)[number]>[]
+    const op = getOpeningProps(el)
+    return compactLines([
+      op.model === 'aluminio'
+        ? lineFromCatalog(ctx.catalog, '07.001.010', op.width * op.height, 'porta', el.id, el.type)
+        : lineFromCatalog(ctx.catalog, '07.001.001', 1, 'porta', el.id, el.type),
+    ])
   },
   propertiesSchema: [
-    { key: 'width', label: 'Largura', type: 'number', unit: 'm', min: 0.6, max: 1.2, step: 0.05 },
-    { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 1.8, max: 2.4, step: 0.05 },
+    {
+      key: 'model',
+      label: 'Modelo',
+      type: 'select',
+      options: [
+        { value: 'madeira', label: 'Madeira interna (un)' },
+        { value: 'aluminio', label: 'Alumínio de abrir (m²)' },
+      ],
+    },
+    { key: 'width', label: 'Largura', type: 'number', unit: 'm', min: 0.6, max: 2.4, step: 0.05 },
+    { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 1.8, max: 2.6, step: 0.05 },
     { key: 'color', label: 'Cor', type: 'color' },
   ],
   tools: [
@@ -199,21 +290,7 @@ export const doorModule: ElementModule = {
       label: 'Porta',
       icon: 'door',
       elementType: 'door',
-      onPointerDown: (event) => {
-        const store = useEditorStore.getState()
-        let wall: ElementRecord | null = null
-        if (event.elementId) {
-          const el = store.elements.find((e) => e.id === event.elementId)
-          if (el?.type === 'wall') wall = el
-        }
-        if (!wall) wall = findWallAtPoint(event.snapped, store.elements)
-        if (!wall) return
-        placeOpeningOnWall('door', wall, event.snapped, {
-          width: 0.8,
-          height: 2.1,
-          sill: 0,
-        })
-      },
+      onPointerDown: openingTool('door'),
     },
   ],
   Render: DoorRender,
@@ -225,9 +302,10 @@ export const windowModule: ElementModule = {
   defaultProps: {
     width: 1.2,
     height: 1.0,
-    sill: 1.0,
+    sill: 1.1,
     offset: 0.5,
     color: '#93c5fd',
+    model: 'correr',
   },
   defaultName: (i) => `Janela ${i}`,
   create: ({ props, name, relations, placement }) => ({
@@ -243,16 +321,26 @@ export const windowModule: ElementModule = {
     return { height: op.height, thickness: op.width }
   },
   quantify: (el, ctx) => {
-    const items = [
-      lineFromCatalog(ctx.catalog, '07.010.001', 1, 'janela', el.id, el.type),
-    ]
-    return items.filter(Boolean) as NonNullable<(typeof items)[number]>[]
+    const op = getOpeningProps(el)
+    const code = op.model === 'maxim_ar' ? '07.010.010' : '07.010.001'
+    return compactLines([
+      lineFromCatalog(ctx.catalog, code, op.width * op.height, 'janela', el.id, el.type),
+    ])
   },
   propertiesSchema: [
-    { key: 'width', label: 'Largura', type: 'number', unit: 'm', min: 0.6, max: 2.4, step: 0.05 },
-    { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 0.6, max: 1.8, step: 0.05 },
-    { key: 'sill', label: 'Peitoril', type: 'number', unit: 'm', min: 0.4, max: 1.5, step: 0.05 },
-    { key: 'color', label: 'Cor', type: 'color' },
+    {
+      key: 'model',
+      label: 'Modelo',
+      type: 'select',
+      options: [
+        { value: 'correr', label: 'Alumínio de correr' },
+        { value: 'maxim_ar', label: 'Alumínio maxim-ar' },
+      ],
+    },
+    { key: 'width', label: 'Largura', type: 'number', unit: 'm', min: 0.4, max: 4, step: 0.05 },
+    { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 0.4, max: 2.2, step: 0.05 },
+    { key: 'sill', label: 'Peitoril', type: 'number', unit: 'm', min: 0.2, max: 1.8, step: 0.05 },
+    { key: 'color', label: 'Cor do vidro', type: 'color' },
   ],
   tools: [
     {
@@ -260,21 +348,7 @@ export const windowModule: ElementModule = {
       label: 'Janela',
       icon: 'window',
       elementType: 'window',
-      onPointerDown: (event) => {
-        const store = useEditorStore.getState()
-        let wall: ElementRecord | null = null
-        if (event.elementId) {
-          const el = store.elements.find((e) => e.id === event.elementId)
-          if (el?.type === 'wall') wall = el
-        }
-        if (!wall) wall = findWallAtPoint(event.snapped, store.elements)
-        if (!wall) return
-        placeOpeningOnWall('window', wall, event.snapped, {
-          width: 1.2,
-          height: 1.0,
-          sill: 1.0,
-        })
-      },
+      onPointerDown: openingTool('window'),
     },
   ],
   Render: WindowRender,

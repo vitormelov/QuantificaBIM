@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
+import { TOOLS } from '@/components/layout/tools'
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -28,6 +29,8 @@ export function useEditorShortcuts() {
         store.redo()
         return
       }
+      if (mod) return
+
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (store.selectedIds.length > 0) {
           e.preventDefault()
@@ -36,11 +39,24 @@ export function useEditorShortcuts() {
         return
       }
       if (e.key === 'Escape') {
-        store.setDraftVertices([])
-        store.setMeasurePoints([])
-        store.setMeasureDistance(null)
+        // First Esc ends the current drawing; a second one leaves the tool.
+        if (store.draftVertices.length > 0 || store.measurePoints.length > 0) {
+          store.setDraftVertices([])
+          store.setMeasurePoints([])
+          store.setMeasureDistance(null)
+          return
+        }
         store.setActiveTool('select')
         store.selectOne(null)
+        return
+      }
+      if (e.key.toLowerCase() === 'f') {
+        store.requestCamera('fit')
+        return
+      }
+      const index = Number(e.key) - 1
+      if (Number.isInteger(index) && TOOLS[index]) {
+        store.setActiveTool(TOOLS[index].id)
       }
     }
 

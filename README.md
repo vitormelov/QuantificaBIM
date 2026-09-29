@@ -54,25 +54,33 @@ Sem configuração, o app funciona em **modo local** (auth mock + localStorage).
 
 1. Entre (qualquer e-mail no modo local)
 2. Crie um projeto
-3. Desenhe pisos (cliques no grid, feche no primeiro ponto)
-4. Desenhe paredes (dois pontos)
-5. Insira portas/janelas clicando na parede
-6. Selecione um piso → **Criar forro**
-7. Acompanhe quantitativos e orçamento no painel direito
+3. **Cômodo (2)**: dois cliques criam piso + 4 paredes (paredes compartilhadas com cômodos vizinhos não são duplicadas)
+4. **Parede (4)**: cliques encadeados; clicar no ponto inicial fecha; `Esc` termina
+5. **Porta (6) / Janela (7)**: clique sobre uma parede — o vão é recortado e descontado da área
+6. **Forro (5)**: clique sobre um piso
+7. Ajuste material/acabamento no painel **Propriedades** — o preço acompanha
+8. Aba **Orçamento**: clique no preço unitário para ajustá-lo ao projeto; BDI no rodapé
+9. **Relatório do orçamento**: imprimir/PDF ou exportar CSV (Excel)
+
+O cursor encaixa em vértices (verde) e no eixo de paredes (laranja), medido na tela — funciona mesmo mirando o topo da parede. Pavimentos acima do ativo ficam translúcidos e não bloqueiam cliques.
 
 ## Atalhos
 
 | Atalho | Ação |
 |--------|------|
+| 1–9 | Ferramentas (na ordem da barra lateral) |
 | Ctrl+Z | Desfazer |
 | Ctrl+Y / Ctrl+Shift+Z | Refazer |
 | Delete | Apagar seleção |
-| Esc | Cancelar ferramenta |
+| Ctrl+clique | Seleção múltipla |
+| Esc | Termina o desenho atual; de novo, sai da ferramenta |
+| F | Enquadrar tudo |
 | Botão direito | Orbitar câmera |
-| Botão do meio | Pan |
+| Botão do meio / Shift + arrastar | Pan |
 | Scroll | Zoom |
-| Shift + arrastar | Pan |
 
 ## Custos
 
-Catálogo seed em `src/data/costCatalog.ts` (schema compatível SEINFRA). Troque apenas o `costCatalogService` para conectar à base real.
+Catálogo seed em `src/data/costCatalog.ts` (schema compatível SEINFRA, **preços fictícios**). Cada material/acabamento tem seu item. Troque apenas o `costCatalogService` para conectar à base real.
+
+Ajustes de preço e BDI ficam salvos por projeto (`document.budget`). No Firestore o documento é gravado como JSON (`documentJson`), pois o Firestore não aceita arrays aninhados (os vértices).

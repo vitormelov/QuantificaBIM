@@ -1,12 +1,14 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { snapWorldToGrid } from '@/engine/snap'
-import { useEditorStore } from '@/store/editorStore'
+import { snapToScene } from '@/engine/snap'
+import { screenProjector } from '@/components/viewport/screen'
+import { getSnapCandidates, useEditorStore } from '@/store/editorStore'
 
 const SNAP_TOOLS = new Set([
   'floor.draw',
   'wall.draw',
+  'room.draw',
   'measure',
   'door.place',
   'window.place',
@@ -14,10 +16,11 @@ const SNAP_TOOLS = new Set([
 
 const hit = new THREE.Vector3()
 
-/** Tracks cursor → grid snap on the active level plane. */
+/** Tracks cursor → vertex/grid snap on the active level plane. */
 export function SnapTracker() {
-  const { camera, pointer, raycaster } = useThree()
+  const { camera, pointer, raycaster, size } = useThree()
   const lastKey = useRef('')
+  const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), [])
 
   useFrame(() => {
     const store = useEditorStore.getState()
@@ -30,7 +33,7 @@ export function SnapTracker() {
     const level =
       store.levels.find((l) => l.id === store.activeLevelId) ?? store.levels[0]
     const y = level?.elevation ?? 0
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y)
+    plane.constant = -y
 
     raycaster.setFromCamera(pointer, camera)
     if (!raycaster.ray.intersectPlane(plane, hit)) {
@@ -39,11 +42,18 @@ export function SnapTracker() {
       return
     }
 
-    const snapped = snapWorldToGrid([hit.x, hit.y, hit.z], store.cameraDistance)
-    const key = `${snapped[0]},${snapped[1]},${y}`
+    const cursor: [number, number] = [
+      ((pointer.x + 1) / 2) * size.width,
+      ((1 - pointer.y) / 2) * size.height,
+    ]
+    const snap = snapToScene([hit.x, hit.y, hit.z], store.cameraDistance, getSnapCandidates(store), {
+      cursor,
+      project: screenProjector(camera, size),
+    })
+    const key = `${snap.point[0]},${snap.point[1]},${y},${snap.kind}`
     if (key === lastKey.current) return
     lastKey.current = key
-    store.setSnapCursor(snapped)
+    store.setSnapCursor(snap.point, snap.kind)
   })
 
   return null

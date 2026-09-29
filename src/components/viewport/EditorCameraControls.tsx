@@ -62,10 +62,10 @@ export function EditorCameraControls() {
         MIDDLE: THREE.MOUSE.PAN,
         RIGHT: THREE.MOUSE.ROTATE,
       }}
-      minPolarAngle={0.12}
+      minPolarAngle={0}
       maxPolarAngle={Math.PI / 2.05}
-      minDistance={3}
-      maxDistance={120}
+      minDistance={2}
+      maxDistance={150}
       target={[0, 0.5, 0]}
     />
   )

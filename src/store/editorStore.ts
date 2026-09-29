@@ -3,17 +3,20 @@ import { historyManager } from '@/engine/history'
 import { persistenceBridge } from '@/engine/persistence'
 import { quantifyAll } from '@/engine/quantify'
 import { getByHost } from '@/engine/quantify'
+import type { SnapCandidate, SnapKind } from '@/engine/snap'
 import type { AuthUser } from '@/services/auth'
 import { costCatalogService } from '@/services/costCatalog'
 import { projectService } from '@/services/projects'
-import type {
-  ElementPlacement,
-  ElementRecord,
-  Level,
-  Project,
-  ProjectMeta,
-  QuantitySummary,
-  Vec2,
+import {
+  DEFAULT_BUDGET,
+  type BudgetSettings,
+  type ElementPlacement,
+  type ElementRecord,
+  type Level,
+  type Project,
+  type ProjectMeta,
+  type QuantitySummary,
+  type Vec2,
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
 import {
@@ -25,12 +28,17 @@ import {
 } from '@/utils/levels'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+export type CameraCommand = { type: 'top' | 'iso' | 'fit'; nonce: number }
+export type NewElement = Omit<ElementRecord, 'id' | 'meta'> & { id?: string }
 
 interface EditorState {
   user: AuthUser | null
+  /** False until the auth provider has reported the current session */
+  authReady: boolean
   project: Project | null
   elements: ElementRecord[]
   levels: Level[]
+  budget: BudgetSettings
   activeLevelId: string | null
   selectedIds: string[]
   activeToolId: string
@@ -38,9 +46,13 @@ interface EditorState {
   measurePoints: Vec2[]
   measureDistance: number | null
   snapCursor: Vec2 | null
+  snapKind: SnapKind
   saveStatus: SaveStatus
   summary: QuantitySummary
   cameraDistance: number
+  cameraCommand: CameraCommand | null
+  hiddenTypes: string[]
+  notice: { text: string; id: number } | null
 
   setUser: (user: AuthUser | null) => void
   loadProject: (project: Project) => void
@@ -53,13 +65,19 @@ interface EditorState {
   updateLevel: (id: string, patch: Partial<Level>) => void
   setSelectedIds: (ids: string[]) => void
   selectOne: (id: string | null) => void
+  toggleSelected: (id: string) => void
   setDraftVertices: (vertices: Vec2[]) => void
   setMeasurePoints: (points: Vec2[]) => void
   setMeasureDistance: (d: number | null) => void
-  setSnapCursor: (point: Vec2 | null) => void
+  setSnapCursor: (point: Vec2 | null, kind?: SnapKind) => void
   setCameraDistance: (d: number) => void
+  requestCamera: (type: CameraCommand['type']) => void
+  toggleHiddenType: (type: string) => void
+  notify: (text: string) => void
   setElements: (elements: ElementRecord[], pushHistory?: boolean) => void
-  addElement: (element: Omit<ElementRecord, 'id' | 'meta'> & { id?: string }) => string
+  addElement: (element: NewElement) => string
+  /** Adds several elements as a single undo step */
+  addElements: (elements: NewElement[]) => string[]
   updateElement: (id: string, patch: Partial<ElementRecord>) => void
   updateElementProps: (id: string, props: Record<string, unknown>) => void
   updateElementPlacement: (id: string, placement: Partial<ElementPlacement>) => void
@@ -67,6 +85,8 @@ interface EditorState {
   deleteElements: (ids: string[]) => void
   undo: () => void
   redo: () => void
+  setBdi: (bdi: number) => void
+  setPriceOverride: (code: string, price: number | null) => void
   recomputeSummary: () => void
   configureAutosave: () => void
   touchAutosave: () => void
@@ -78,19 +98,27 @@ const emptySummary: QuantitySummary = {
   wallsArea: 0,
   ceilingsArea: 0,
   skirtingLength: 0,
+  doorsCount: 0,
+  windowsCount: 0,
+  directTotal: 0,
+  bdiValue: 0,
   estimatedTotal: 0,
   lineItems: [],
 }
 
-function recompute(elements: ElementRecord[]): QuantitySummary {
-  return quantifyAll(elements, costCatalogService.getSync())
+function recompute(elements: ElementRecord[], budget: BudgetSettings): QuantitySummary {
+  return quantifyAll(elements, costCatalogService.withOverrides(budget), budget.bdi)
 }
+
+let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   user: null,
+  authReady: false,
   project: null,
   elements: [],
   levels: [],
+  budget: DEFAULT_BUDGET,
   activeLevelId: null,
   selectedIds: [],
   activeToolId: 'select',
@@ -98,11 +126,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   measurePoints: [],
   measureDistance: null,
   snapCursor: null,
+  snapKind: 'grid',
   saveStatus: 'idle',
   summary: emptySummary,
   cameraDistance: 30,
+  cameraCommand: null,
+  hiddenTypes: [],
+  notice: null,
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => set({ user, authReady: true }),
 
   loadProject: (project) => {
     historyManager.clear()
@@ -110,10 +142,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       project.document.levels?.length > 0
         ? project.document.levels
         : createDefaultLevels()
+    const budget = { ...DEFAULT_BUDGET, ...project.document.budget }
     set({
       project,
       elements: structuredClone(project.document.elements),
       levels: structuredClone(levels),
+      budget,
       activeLevelId: levels[0]?.id ?? null,
       selectedIds: [],
       draftVertices: [],
@@ -121,19 +155,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       measureDistance: null,
       snapCursor: null,
       activeToolId: 'select',
-      summary: recompute(project.document.elements),
+      summary: recompute(project.document.elements, budget),
       saveStatus: 'idle',
+      cameraCommand: { type: 'fit', nonce: Date.now() },
     })
     get().configureAutosave()
   },
 
   clearProject: () => {
+    // Save anything still waiting on the debounce before leaving the editor.
+    void persistenceBridge.flush()
     persistenceBridge.dispose()
     historyManager.clear()
     set({
       project: null,
       elements: [],
       levels: [],
+      budget: DEFAULT_BUDGET,
       activeLevelId: null,
       selectedIds: [],
       summary: emptySummary,
@@ -178,7 +216,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   removeTopPavement: () => {
-    const { levels, activeLevelId, elements } = get()
+    const { levels, activeLevelId, elements, budget } = get()
     const sorted = [...levels].sort((a, b) => a.index - b.index)
     const top = sorted[sorted.length - 1]
     if (!top || levels.length <= 1) return false
@@ -198,9 +236,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       levels: nextLevels,
       elements: nextElements,
-      summary: recompute(nextElements),
-      activeLevelId:
-        activeLevelId === top.id ? fallbackId : activeLevelId,
+      summary: recompute(nextElements, budget),
+      activeLevelId: activeLevelId === top.id ? fallbackId : activeLevelId,
       selectedIds: [],
     })
     get().touchAutosave()
@@ -231,23 +268,43 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   selectOne: (id) => set({ selectedIds: id ? [id] : [] }),
 
+  toggleSelected: (id) => {
+    const ids = get().selectedIds
+    set({ selectedIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })
+  },
+
   setDraftVertices: (vertices) => set({ draftVertices: vertices }),
 
   setMeasurePoints: (points) => set({ measurePoints: points }),
 
   setMeasureDistance: (d) => set({ measureDistance: d }),
 
-  setSnapCursor: (point) => {
+  setSnapCursor: (point, kind = 'grid') => {
     const prev = get().snapCursor
     if (point === null) {
       if (prev !== null) set({ snapCursor: null })
       return
     }
-    if (prev && prev[0] === point[0] && prev[1] === point[1]) return
-    set({ snapCursor: point })
+    if (prev && prev[0] === point[0] && prev[1] === point[1] && get().snapKind === kind) return
+    set({ snapCursor: point, snapKind: kind })
   },
 
   setCameraDistance: (d) => set({ cameraDistance: d }),
+
+  requestCamera: (type) => set({ cameraCommand: { type, nonce: Date.now() } }),
+
+  toggleHiddenType: (type) => {
+    const hidden = get().hiddenTypes
+    set({
+      hiddenTypes: hidden.includes(type) ? hidden.filter((t) => t !== type) : [...hidden, type],
+    })
+  },
+
+  notify: (text) => {
+    if (noticeTimer) clearTimeout(noticeTimer)
+    set({ notice: { text, id: Date.now() } })
+    noticeTimer = setTimeout(() => set({ notice: null }), 3200)
+  },
 
   setElements: (elements, pushHistory = true) => {
     const prev = get().elements
@@ -258,37 +315,40 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         after: structuredClone(elements),
       })
     }
-    set({ elements, summary: recompute(elements) })
+    set({ elements, summary: recompute(elements, get().budget) })
     get().touchAutosave()
   },
 
-  addElement: (partial) => {
-    const id = partial.id ?? createId()
+  addElement: (partial) => get().addElements([partial])[0],
+
+  addElements: (partials) => {
     const { activeLevelId, levels } = get()
-    const levelId =
-      (partial.placement?.levelId && partial.placement.levelId !== ''
-        ? partial.placement.levelId
-        : null) ??
-      activeLevelId ??
-      levels[0]?.id ??
-      ''
-    const element: ElementRecord = {
-      id,
-      type: partial.type,
-      name: partial.name,
-      transform: partial.transform,
-      props: partial.props,
-      relations: partial.relations,
-      placement: {
-        levelId,
-        offset: partial.placement?.offset ?? 0,
-      },
-      meta: stampMeta(),
-    }
-    const next = [...get().elements, element]
-    get().setElements(next)
-    set({ selectedIds: [id] })
-    return id
+    const created: ElementRecord[] = partials.map((partial) => {
+      const levelId =
+        (partial.placement?.levelId && partial.placement.levelId !== ''
+          ? partial.placement.levelId
+          : null) ??
+        activeLevelId ??
+        levels[0]?.id ??
+        ''
+      return {
+        id: partial.id ?? createId(),
+        type: partial.type,
+        name: partial.name,
+        transform: partial.transform,
+        props: partial.props,
+        relations: partial.relations,
+        placement: {
+          levelId,
+          offset: partial.placement?.offset ?? 0,
+        },
+        meta: stampMeta(),
+      }
+    })
+    get().setElements([...get().elements, ...created])
+    const ids = created.map((e) => e.id)
+    set({ selectedIds: ids.slice(0, 1) })
+    return ids
   },
 
   updateElement: (id, patch) => {
@@ -353,34 +413,60 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   undo: () => {
     const result = historyManager.undo()
     if (!result) return
-    set({ elements: result, summary: recompute(result), selectedIds: [] })
+    set({ elements: result, summary: recompute(result, get().budget), selectedIds: [] })
     get().touchAutosave()
   },
 
   redo: () => {
     const result = historyManager.redo()
     if (!result) return
-    set({ elements: result, summary: recompute(result), selectedIds: [] })
+    set({ elements: result, summary: recompute(result, get().budget), selectedIds: [] })
     get().touchAutosave()
   },
 
-  recomputeSummary: () => set({ summary: recompute(get().elements) }),
+  setBdi: (bdi) => {
+    const budget = { ...get().budget, bdi: Math.max(0, Math.min(100, bdi)) }
+    set({ budget, summary: recompute(get().elements, budget) })
+    get().touchAutosave()
+  },
+
+  setPriceOverride: (code, price) => {
+    const priceOverrides = { ...get().budget.priceOverrides }
+    const base = costCatalogService.findByCode(code)?.unitPrice
+    if (price == null || !Number.isFinite(price) || price < 0 || price === base) {
+      delete priceOverrides[code]
+    } else {
+      priceOverrides[code] = price
+    }
+    const budget = { ...get().budget, priceOverrides }
+    set({ budget, summary: recompute(get().elements, budget) })
+    get().touchAutosave()
+  },
+
+  recomputeSummary: () => set({ summary: recompute(get().elements, get().budget) }),
 
   configureAutosave: () => {
     persistenceBridge.configure(
       async () => {
-        const { project, elements, levels } = get()
+        // Snapshot synchronously so a flush during clearProject still saves the right data.
+        const { project, elements, levels, budget, summary } = get()
         if (!project) return
         const next: Project = {
-          meta: { ...project.meta, updatedAt: Date.now() },
+          meta: {
+            ...project.meta,
+            builtArea: summary.floorsArea,
+            estimatedTotal: summary.estimatedTotal,
+            updatedAt: Date.now(),
+          },
           document: {
             version: project.document.version,
             elements: structuredClone(elements),
             levels: structuredClone(levels),
+            budget: structuredClone(budget),
           },
         }
         await projectService.save(next)
-        set({ project: next })
+        if (get().project?.meta.id === next.meta.id) set({ project: next })
       },
       (status) => set({ saveStatus: status }),
     )
@@ -405,6 +491,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
 export function getHostOpenings(hostId: string): ElementRecord[] {
   return getByHost(useEditorStore.getState().elements, hostId)
+}
+
+/** Vertices the cursor can snap to on the active level, with the heights they are drawn at. */
+export function getSnapCandidates(state: EditorState): SnapCandidate[] {
+  const level = state.levels.find((l) => l.id === state.activeLevelId)
+  const base = level?.elevation ?? 0
+  const out: SnapCandidate[] = state.draftVertices.map((point) => ({ point, heights: [base] }))
+  for (const el of state.elements) {
+    if (el.placement.levelId !== state.activeLevelId) continue
+    const y = base + (el.placement.offset ?? 0)
+    if (el.type === 'wall') {
+      const heights = [y, y + Number(el.props.height ?? 2.8)]
+      const start = el.props.start as Vec2 | undefined
+      const end = el.props.end as Vec2 | undefined
+      if (start && end) {
+        out.push({ point: start, heights }, { point: end, heights })
+        out.push({ point: start, segmentTo: end, heights })
+      }
+    } else if (el.type === 'floor') {
+      const heights = [y, y + Number(el.props.thickness ?? 0.1)]
+      for (const point of (el.props.vertices as Vec2[]) ?? []) out.push({ point, heights })
+    }
+  }
+  return out
 }
 
 export { MAX_LEVELS }

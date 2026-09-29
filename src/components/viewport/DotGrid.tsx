@@ -47,13 +47,15 @@ export function DotGrid() {
 }
 
 export function CameraDistanceTracker() {
-  const { camera } = useThree()
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as { target?: THREE.Vector3 } | null
   const setCameraDistance = useEditorStore((s) => s.setCameraDistance)
   const lastStep = useRef(-1)
-  const target = useMemo(() => new THREE.Vector3(0, 0, 0), [])
+  const origin = useMemo(() => new THREE.Vector3(0, 0, 0), [])
 
   useFrame(() => {
-    const d = camera.position.distanceTo(target)
+    // Distance to the orbit target (not the origin) so snap LOD follows panning.
+    const d = camera.position.distanceTo(controls?.target ?? origin)
     const step = getSnapStep(d, 1)
     if (step !== lastStep.current) {
       lastStep.current = step

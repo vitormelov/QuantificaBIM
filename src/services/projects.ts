@@ -15,6 +15,30 @@ import { createDefaultLevels } from '@/utils/levels'
 
 const LOCAL_KEY = 'qbim_projects'
 
+/**
+ * Firestore rejects nested arrays (our vertices are [[x, z], ...]) and undefined values,
+ * so the document is stored as a JSON string. Legacy docs with a plain `document` still load.
+ */
+interface StoredProject {
+  meta: ProjectMeta
+  documentJson?: string
+  document?: ProjectDocument
+}
+
+function toStored(project: Project): StoredProject {
+  return {
+    meta: JSON.parse(JSON.stringify(project.meta)) as ProjectMeta,
+    documentJson: JSON.stringify(project.document),
+  }
+}
+
+function fromStored(data: StoredProject): Project {
+  const document = data.documentJson
+    ? (JSON.parse(data.documentJson) as ProjectDocument)
+    : (data.document ?? createEmptyDocument())
+  return normalizeProject({ meta: data.meta, document })
+}
+
 function readLocal(): Project[] {
   const raw = localStorage.getItem(LOCAL_KEY)
   if (!raw) return []
@@ -78,6 +102,7 @@ export function createProjectMeta(partial: {
     city: partial.city ?? '',
     state: partial.state ?? '',
     builtArea: 0,
+    estimatedTotal: 0,
     notes: partial.notes ?? '',
     ownerId: partial.ownerId,
     createdAt: now,
@@ -96,7 +121,7 @@ export const projectService = {
     const q = query(collection(db, 'projects'), where('meta.ownerId', '==', ownerId))
     const snap = await getDocs(q)
     return snap.docs
-      .map((d) => (d.data() as Project).meta)
+      .map((d) => (d.data() as StoredProject).meta)
       .sort((a, b) => b.updatedAt - a.updatedAt)
   },
 
@@ -107,7 +132,7 @@ export const projectService = {
     const ref = doc(db, 'projects', projectId)
     const snap = await getDoc(ref)
     if (!snap.exists()) return null
-    return normalizeProject(snap.data() as Project)
+    return fromStored(snap.data() as StoredProject)
   },
 
   async create(meta: ProjectMeta, document?: ProjectDocument): Promise<Project> {
@@ -121,7 +146,7 @@ export const projectService = {
       writeLocal(all)
       return project
     }
-    await setDoc(doc(db, 'projects', meta.id), project)
+    await setDoc(doc(db, 'projects', meta.id), toStored(project))
     return project
   },
 
@@ -138,7 +163,21 @@ export const projectService = {
       writeLocal(all)
       return
     }
-    await setDoc(doc(db, 'projects', next.meta.id), next)
+    await setDoc(doc(db, 'projects', next.meta.id), toStored(next))
+  },
+
+  async duplicate(projectId: string, ownerId: string): Promise<Project | null> {
+    const source = await projectService.get(projectId)
+    if (!source) return null
+    const meta = createProjectMeta({
+      ...source.meta,
+      name: `${source.meta.name} (cópia)`,
+      ownerId,
+    })
+    return projectService.create(
+      { ...meta, builtArea: source.meta.builtArea, estimatedTotal: source.meta.estimatedTotal },
+      structuredClone(source.document),
+    )
   },
 
   async remove(projectId: string): Promise<void> {

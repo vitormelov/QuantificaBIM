@@ -1,52 +1,56 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
-import { authService } from '@/services/auth'
+import { persistenceBridge } from '@/engine/persistence'
+import { useRequireUser } from '@/hooks/useRequireUser'
 import { projectService } from '@/services/projects'
 import { useEditorStore } from '@/store/editorStore'
+import { registerAllModules } from '@/modules'
 
-export function EditorPage() {
+registerAllModules()
+
+export default function EditorPage() {
   const { projectId } = useParams<{ projectId: string }>()
   const navigate = useNavigate()
-  const user = useEditorStore((s) => s.user)
-  const setUser = useEditorStore((s) => s.setUser)
+  const { ready } = useRequireUser()
   const loadProject = useEditorStore((s) => s.loadProject)
   const clearProject = useEditorStore((s) => s.clearProject)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!user) {
-      const local = authService.getLocalUser()
-      if (local) setUser(local)
-      else {
-        navigate('/login')
-        return
-      }
-    }
-  }, [user, setUser, navigate])
-
-  useEffect(() => {
-    if (!projectId) return
+    if (!projectId || !ready) return
     let cancelled = false
     void (async () => {
       setLoading(true)
       setError('')
-      const project = await projectService.get(projectId)
-      if (cancelled) return
-      if (!project) {
-        setError('Projeto não encontrado')
-        setLoading(false)
-        return
+      try {
+        const project = await projectService.get(projectId)
+        if (cancelled) return
+        if (!project) {
+          setError('Projeto não encontrado')
+        } else {
+          loadProject(project)
+        }
+      } catch (err) {
+        console.error('[editor] load failed', err)
+        if (!cancelled) setError('Não foi possível abrir o projeto')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-      loadProject(project)
-      setLoading(false)
     })()
     return () => {
       cancelled = true
       clearProject()
     }
-  }, [projectId, loadProject, clearProject])
+  }, [projectId, ready, loadProject, clearProject])
+
+  // Save pending changes if the tab is closed or reloaded mid-debounce.
+  useEffect(() => {
+    const onUnload = () => void persistenceBridge.flush()
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [])
 
   if (loading) {
     return (

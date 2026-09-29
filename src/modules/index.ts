@@ -4,9 +4,55 @@ import { wallModule } from '@/modules/wall'
 import { ceilingModule, createCeilingFromFloor } from '@/modules/ceiling'
 import { doorModule, windowModule } from '@/modules/door'
 import type { ToolDefinition } from '@/engine/types'
-import { distance2 } from '@/geometry/polygon'
-import { useEditorStore } from '@/store/editorStore'
+import { distance2, rectangleFromCorners } from '@/geometry/polygon'
+import { segmentCoveredByWall } from '@/geometry/wall'
+import { useEditorStore, type NewElement } from '@/store/editorStore'
 import { acceptDrawClick } from '@/utils/drawGuard'
+import type { Vec2 } from '@/types'
+
+/** Minimum room side (m) */
+const MIN_ROOM_SIDE = 0.5
+
+function createRoom(a: Vec2, b: Vec2) {
+  const store = useEditorStore.getState()
+  const width = Math.abs(b[0] - a[0])
+  const depth = Math.abs(b[1] - a[1])
+  if (width < MIN_ROOM_SIDE || depth < MIN_ROOM_SIDE) {
+    store.notify('Cômodo pequeno demais — mínimo 0,50 m de lado')
+    return
+  }
+
+  const corners = rectangleFromCorners(a, b)
+  const levelWalls = store.elements.filter(
+    (e) => e.type === 'wall' && e.placement.levelId === store.activeLevelId,
+  )
+  const floorCount = store.elements.filter((e) => e.type === 'floor').length + 1
+  let wallCount = levelWalls.length
+  const batch: NewElement[] = [
+    floorModule.create({
+      name: floorModule.defaultName(floorCount),
+      props: { vertices: corners },
+    }),
+  ]
+  let shared = 0
+  for (let i = 0; i < 4; i++) {
+    const start = corners[i]
+    const end = corners[(i + 1) % 4]
+    // Adjacent rooms share walls — don't bill the same wall twice.
+    if (segmentCoveredByWall(start, end, levelWalls)) {
+      shared++
+      continue
+    }
+    wallCount++
+    batch.push(
+      wallModule.create({ name: wallModule.defaultName(wallCount), props: { start, end } }),
+    )
+  }
+  store.addElements(batch)
+  if (shared > 0) {
+    store.notify(`${shared} parede(s) já existente(s) reaproveitada(s)`)
+  }
+}
 
 const builtinTools: ToolDefinition[] = [
   {
@@ -20,17 +66,34 @@ const builtinTools: ToolDefinition[] = [
     },
   },
   {
+    id: 'room.draw',
+    label: 'Cômodo',
+    icon: 'room',
+    onPointerDown: (event) => {
+      if (!acceptDrawClick(event.snapped, 150)) return
+      const store = useEditorStore.getState()
+      const first = store.draftVertices[0]
+      if (!first) {
+        store.setDraftVertices([event.snapped])
+        return
+      }
+      store.setDraftVertices([])
+      createRoom(first, event.snapped)
+    },
+  },
+  {
     id: 'measure',
     label: 'Medir',
     icon: 'measure',
     onPointerDown: (event) => {
       if (!acceptDrawClick(event.snapped, 200)) return
       const store = useEditorStore.getState()
-      const pts = [...store.measurePoints, event.snapped]
+      // A third click starts a new measurement.
+      const prev = store.measurePoints.length >= 2 ? [] : store.measurePoints
+      const pts = [...prev, event.snapped]
       if (pts.length >= 2) {
-        const d = distance2(pts[0], pts[1])
         store.setMeasurePoints([pts[0], pts[1]])
-        store.setMeasureDistance(d)
+        store.setMeasureDistance(distance2(pts[0], pts[1]))
       } else {
         store.setMeasurePoints(pts)
         store.setMeasureDistance(null)
@@ -38,25 +101,12 @@ const builtinTools: ToolDefinition[] = [
     },
   },
   {
-    id: 'edit',
-    label: 'Editar',
-    icon: 'edit',
-    onPointerDown: (event) => {
-      const store = useEditorStore.getState()
-      if (event.elementId) store.selectOne(event.elementId)
-    },
-  },
-  {
     id: 'delete',
     label: 'Apagar',
     icon: 'delete',
     onPointerDown: (event) => {
-      const store = useEditorStore.getState()
-      if (event.elementId) {
-        store.deleteElements([event.elementId])
-        return
-      }
-      store.deleteSelected()
+      // Only delete what was clicked — clicking empty space must never delete the selection.
+      if (event.elementId) useEditorStore.getState().deleteElements([event.elementId])
     },
   },
 ]

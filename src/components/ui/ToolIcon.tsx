@@ -60,6 +60,24 @@ export function IconWindow(props: IconProps) {
   )
 }
 
+export function IconSelect(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 4l5.5 15 2.2-6.3L19 10.5z" />
+      <path d="M13 13l5 5" />
+    </svg>
+  )
+}
+
+export function IconRoom(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="4" width="16" height="16" rx="1" />
+      <path d="M4 13h7v7M14 4v6h6" />
+    </svg>
+  )
+}
+
 export function IconMeasure(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -96,7 +114,8 @@ const MAP = {
   measure: IconMeasure,
   edit: IconEdit,
   delete: IconDelete,
-  select: IconEdit,
+  select: IconSelect,
+  room: IconRoom,
 } as const
 
 export function ToolIcon({ name, className = '' }: { name: string; className?: string }) {

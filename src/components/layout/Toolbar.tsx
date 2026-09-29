@@ -1,17 +1,7 @@
 import { useEditorStore } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
-
-const TOOLS = [
-  { id: 'floor.draw', label: 'Piso', icon: 'floor' },
-  { id: 'wall.draw', label: 'Parede', icon: 'wall' },
-  { id: 'ceiling.create', label: 'Forro', icon: 'ceiling' },
-  { id: 'door.place', label: 'Porta', icon: 'door' },
-  { id: 'window.place', label: 'Janela', icon: 'window' },
-  { id: 'measure', label: 'Medir', icon: 'measure' },
-  { id: 'edit', label: 'Editar', icon: 'edit' },
-  { id: 'delete', label: 'Apagar', icon: 'delete' },
-] as const
+import { TOOLS } from '@/components/layout/tools'
 
 export function Toolbar() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
@@ -24,8 +14,8 @@ export function Toolbar() {
   )
 
   return (
-    <aside className="flex h-full w-[88px] shrink-0 flex-col gap-1.5 border-r border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-3">
-      {TOOLS.map((tool) => {
+    <aside className="flex h-full w-[76px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-2">
+      {TOOLS.map((tool, i) => {
         const active = activeToolId === tool.id
         return (
           <button
@@ -38,13 +28,16 @@ export function Toolbar() {
               }
               setActiveTool(tool.id)
             }}
-            className={`group flex flex-col items-center gap-1 rounded-[var(--radius-md)] px-1.5 py-2.5 transition-all duration-[var(--transition)] ${
+            className={`group relative flex flex-col items-center gap-0.5 rounded-[var(--radius-md)] px-1 py-2 transition-all duration-[var(--transition)] ${
               active
                 ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] shadow-[var(--shadow-sm)]'
                 : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
             }`}
-            title={tool.label}
+            title={`${tool.label} (${i + 1})`}
           >
+            <span className="absolute right-1 top-1 text-[9px] font-medium tabular-nums opacity-50">
+              {i + 1}
+            </span>
             <ToolIcon name={tool.icon} />
             <span className="text-[11px] font-medium tracking-tight">{tool.label}</span>
           </button>
@@ -55,7 +48,7 @@ export function Toolbar() {
         <button
           type="button"
           onClick={() => tryCreateCeilingFromSelection()}
-          className="mt-auto rounded-[var(--radius-md)] bg-[var(--color-accent)] px-2 py-2.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+          className="mt-auto rounded-[var(--radius-md)] bg-[var(--color-accent)] px-1 py-2.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
         >
           Criar forro
         </button>

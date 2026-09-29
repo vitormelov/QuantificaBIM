@@ -99,3 +99,13 @@ export function centroid2(vertices: Vec2[]): Vec2 {
   }
   return [x / vertices.length, y / vertices.length]
 }
+
+/** Axis-aligned rectangle (4 corners) from two opposite corners */
+export function rectangleFromCorners(a: Vec2, b: Vec2): Vec2[] {
+  return [
+    [a[0], a[1]],
+    [b[0], a[1]],
+    [b[0], b[1]],
+    [a[0], b[1]],
+  ]
+}

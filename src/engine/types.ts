@@ -74,6 +74,8 @@ export interface ToolDefinition {
 export interface ElementRenderProps {
   element: ElementRecord
   selected: boolean
+  /** Rendered translucent and click-through (element on a level above the active one) */
+  ghost?: boolean
   onSelect: (id: string, point?: Vec3, nativeEvent?: Event) => void
 }
 
@@ -94,6 +96,7 @@ export interface ElementModule {
 
 export type BuiltinToolId =
   | 'select'
+  | 'room.draw'
   | 'measure'
   | 'edit'
   | 'delete'

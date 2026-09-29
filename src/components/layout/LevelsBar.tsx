@@ -1,6 +1,10 @@
 import { useEditorStore } from '@/store/editorStore'
 import { MAX_LEVELS } from '@/utils/levels'
 import { formatNumber } from '@/utils/format'
+import { NumberField } from '@/components/ui/fields'
+
+const smallInput =
+  'mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]'
 
 export function LevelsBar() {
   const levels = useEditorStore((s) => s.levels)
@@ -56,29 +60,25 @@ export function LevelsBar() {
         <div className="space-y-2 border-t border-[var(--color-border)] px-3 py-2">
           <label className="block text-[10px] font-medium text-[var(--color-text-muted)]">
             Altura do pavimento (m)
-            <input
-              type="number"
+            <NumberField
               min={2.4}
               max={6}
               step={0.05}
               value={active.height}
-              onChange={(e) =>
-                updateLevel(active.id, { height: Number(e.target.value) || 3 })
-              }
-              className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+              onCommit={(height) => updateLevel(active.id, { height })}
+              className={smallInput}
             />
           </label>
           {active.index === 0 && (
             <label className="block text-[10px] font-medium text-[var(--color-text-muted)]">
               Elevação do térreo (m)
-              <input
-                type="number"
+              <NumberField
+                min={-10}
+                max={10}
                 step={0.05}
                 value={active.elevation}
-                onChange={(e) =>
-                  updateLevel(active.id, { elevation: Number(e.target.value) || 0 })
-                }
-                className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+                onCommit={(elevation) => updateLevel(active.id, { elevation })}
+                className={smallInput}
               />
             </label>
           )}

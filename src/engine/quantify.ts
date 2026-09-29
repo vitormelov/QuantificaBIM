@@ -14,6 +14,7 @@ export function getByHost(elements: ElementRecord[], hostId: string): ElementRec
 export function quantifyAll(
   elements: ElementRecord[],
   catalog: CostItem[],
+  bdiPercent = 0,
 ): QuantitySummary {
   const lineItems: QuantityLineItem[] = []
   const ctx = {
@@ -38,26 +39,44 @@ export function quantifyAll(
   const wallsArea = sumCategory(lineItems, 'parede', 'm²')
   const ceilingsArea = sumCategory(lineItems, 'forro', 'm²')
   const skirtingLength = sumCategory(lineItems, 'rodapé', 'm')
-  const estimatedTotal = lineItems.reduce((acc, item) => acc + item.subtotal, 0)
+  const directTotal = round2(lineItems.reduce((acc, item) => acc + item.subtotal, 0))
+  const bdiValue = round2(directTotal * (Math.max(0, bdiPercent) / 100))
+  const doorsCount = elements.filter((e) => e.type === 'door').length
+  const windowsCount = elements.filter((e) => e.type === 'window').length
 
   return {
     floorsArea,
     wallsArea,
     ceilingsArea,
     skirtingLength,
-    estimatedTotal,
+    doorsCount,
+    windowsCount,
+    directTotal,
+    bdiValue,
+    estimatedTotal: round2(directTotal + bdiValue),
     lineItems,
   }
 }
 
+/** Only primary lines count, so finishes applied over the same area aren't summed twice. */
 function sumCategory(items: QuantityLineItem[], category: string, unit: string): number {
   return items
-    .filter((i) => i.category === category && i.unit === unit)
+    .filter((i) => i.primary && i.category === category && i.unit === unit)
     .reduce((acc, i) => acc + i.quantity, 0)
 }
 
 export function findCatalogItem(catalog: CostItem[], code: string): CostItem | undefined {
   return catalog.find((c) => c.code === code)
+}
+
+/** Drops null lines (missing catalog code or zero quantity). */
+/** Marks the line that measures the element (e.g. masonry net area, floor finish area). */
+export function primaryLine(item: QuantityLineItem | null): QuantityLineItem | null {
+  return item ? { ...item, primary: true } : null
+}
+
+export function compactLines(items: (QuantityLineItem | null)[]): QuantityLineItem[] {
+  return items.filter((i): i is QuantityLineItem => i !== null)
 }
 
 export function lineFromCatalog(
@@ -76,6 +95,7 @@ export function lineFromCatalog(
     origin: item.origin,
     unit: item.unit,
     unitPrice: item.unitPrice,
+    basePrice: item.basePrice ?? item.unitPrice,
     quantity: round4(quantity),
     subtotal: round2(quantity * item.unitPrice),
     category,

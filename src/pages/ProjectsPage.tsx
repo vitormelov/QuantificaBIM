@@ -4,14 +4,17 @@ import { authService } from '@/services/auth'
 import { createProjectMeta, projectService } from '@/services/projects'
 import type { ProjectMeta } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
+import { useRequireUser } from '@/hooks/useRequireUser'
+import { formatArea, formatCurrency } from '@/utils/format'
 
 export function ProjectsPage() {
   const navigate = useNavigate()
-  const user = useEditorStore((s) => s.user)
+  const { user, ready } = useRequireUser()
   const setUser = useEditorStore((s) => s.setUser)
   const [projects, setProjects] = useState<ProjectMeta[]>([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
   const [form, setForm] = useState({
     name: '',
     client: '',
@@ -21,49 +24,58 @@ export function ProjectsPage() {
   })
 
   useEffect(() => {
-    if (!user) {
-      const local = authService.getLocalUser()
-      if (local) setUser(local)
-      else {
-        navigate('/login')
-        return
-      }
-    }
-  }, [user, setUser, navigate])
-
-  useEffect(() => {
-    const ownerId = user?.uid ?? authService.getLocalUser()?.uid
-    if (!ownerId) return
+    if (!ready || !user) return
+    let cancelled = false
     void (async () => {
       setLoading(true)
-      const list = await projectService.listByOwner(ownerId)
-      setProjects(list)
-      setLoading(false)
+      try {
+        const list = await projectService.listByOwner(user.uid)
+        if (!cancelled) setProjects(list)
+      } catch (err) {
+        console.error('[projects] list failed', err)
+        if (!cancelled) setError('Não foi possível carregar os projetos')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     })()
-  }, [user])
+    return () => {
+      cancelled = true
+    }
+  }, [ready, user])
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault()
-    const ownerId = user?.uid ?? authService.getLocalUser()?.uid
-    if (!ownerId || !form.name.trim()) return
+    if (!user || !form.name.trim()) return
     setCreating(true)
-    const meta = createProjectMeta({
-      name: form.name.trim(),
-      client: form.client,
-      city: form.city,
-      state: form.state,
-      notes: form.notes,
-      ownerId,
-    })
-    const project = await projectService.create(meta)
-    setCreating(false)
-    navigate(`/editor/${project.meta.id}`)
+    setError('')
+    try {
+      const meta = createProjectMeta({
+        name: form.name.trim(),
+        client: form.client.trim(),
+        city: form.city.trim(),
+        state: form.state.trim().toUpperCase(),
+        notes: form.notes,
+        ownerId: user.uid,
+      })
+      const project = await projectService.create(meta)
+      navigate(`/editor/${project.meta.id}`)
+    } catch (err) {
+      console.error('[projects] create failed', err)
+      setError('Não foi possível criar o projeto')
+      setCreating(false)
+    }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Excluir este projeto?')) return
-    await projectService.remove(id)
-    setProjects((prev) => prev.filter((p) => p.id !== id))
+  async function handleDuplicate(id: string) {
+    if (!user) return
+    const copy = await projectService.duplicate(id, user.uid)
+    if (copy) setProjects((prev) => [copy.meta, ...prev])
+  }
+
+  async function handleDelete(p: ProjectMeta) {
+    if (!confirm(`Excluir o projeto "${p.name}"? Essa ação não pode ser desfeita.`)) return
+    await projectService.remove(p.id)
+    setProjects((prev) => prev.filter((x) => x.id !== p.id))
   }
 
   async function handleSignOut() {
@@ -80,7 +92,7 @@ export function ProjectsPage() {
             QuantificaBIM
           </h1>
           <div className="flex items-center gap-3 text-sm text-[var(--color-text-muted)]">
-            <span>{user?.email}</span>
+            <span className="hidden sm:inline">{user?.email}</span>
             <button
               type="button"
               onClick={() => void handleSignOut()}
@@ -98,6 +110,7 @@ export function ProjectsPage() {
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             Abra um projeto ou crie um novo. Tudo é salvo automaticamente.
           </p>
+          {error && <p className="mt-4 text-sm text-[var(--color-danger)]">{error}</p>}
 
           {loading ? (
             <p className="mt-8 text-sm text-[var(--color-text-muted)]">Carregando…</p>
@@ -110,23 +123,45 @@ export function ProjectsPage() {
               {projects.map((p) => (
                 <li
                   key={p.id}
-                  className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white px-4 py-3 transition hover:border-[#c5cbd4]"
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white px-4 py-3 transition hover:border-[#c5cbd4] hover:shadow-[var(--shadow-sm)]"
                 >
                   <Link to={`/editor/${p.id}`} className="min-w-0 flex-1">
                     <p className="font-medium">{p.name}</p>
                     <p className="truncate text-xs text-[var(--color-text-muted)]">
-                      {[p.client, p.city, p.state].filter(Boolean).join(' · ') || 'Sem detalhes'}
-                      {' · '}
-                      {new Date(p.updatedAt).toLocaleString('pt-BR')}
+                      {[p.client, [p.city, p.state].filter(Boolean).join('/')]
+                        .filter(Boolean)
+                        .join(' · ') || 'Sem detalhes'}
+                      {' · atualizado '}
+                      {new Date(p.updatedAt).toLocaleString('pt-BR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
                     </p>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(p.id)}
-                    className="ml-3 text-xs text-[var(--color-danger)] hover:underline"
-                  >
-                    Excluir
-                  </button>
+                  <div className="hidden shrink-0 text-right sm:block">
+                    <p className="text-sm font-semibold tabular-nums">
+                      {formatCurrency(p.estimatedTotal ?? 0)}
+                    </p>
+                    <p className="text-xs tabular-nums text-[var(--color-text-muted)]">
+                      {formatArea(p.builtArea ?? 0)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => void handleDuplicate(p.id)}
+                      className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline"
+                    >
+                      Duplicar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(p)}
+                      className="text-[var(--color-danger)] hover:underline"
+                    >
+                      Excluir
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -147,15 +182,16 @@ export function ProjectsPage() {
               value={form.client}
               onChange={(v) => setForm({ ...form, client: v })}
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[1fr_80px] gap-2">
               <Field
                 label="Cidade"
                 value={form.city}
                 onChange={(v) => setForm({ ...form, city: v })}
               />
               <Field
-                label="Estado"
+                label="UF"
                 value={form.state}
+                maxLength={2}
                 onChange={(v) => setForm({ ...form, state: v })}
               />
             </div>
@@ -189,11 +225,13 @@ function Field({
   value,
   onChange,
   required,
+  maxLength,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   required?: boolean
+  maxLength?: number
 }) {
   return (
     <div>
@@ -203,6 +241,7 @@ function Field({
       <input
         required={required}
         value={value}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
       />
