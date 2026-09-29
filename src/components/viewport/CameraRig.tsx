@@ -25,11 +25,13 @@ function sceneBounds(elements: ElementRecord[], levels: Level[]) {
     box.expandByPoint(new THREE.Vector3(p[0], base + height, p[1]))
   }
   for (const el of elements) {
-    if (el.type === 'wall') {
+    if (el.type === 'wall' || el.type === 'beam') {
       const h = Number(el.props.height ?? 2.8)
       add(el.props.start as Vec2, el.placement.levelId, h)
       add(el.props.end as Vec2, el.placement.levelId, h)
-    } else if (el.type === 'floor' || el.type === 'ceiling') {
+    } else if (el.type === 'column' || el.type === 'footing') {
+      add(el.props.position as Vec2, el.placement.levelId, Number(el.props.height ?? 1))
+    } else if (el.type === 'floor' || el.type === 'ceiling' || el.type === 'slab') {
       for (const v of (el.props.vertices as Vec2[]) ?? []) add(v, el.placement.levelId, 0.1)
     }
   }

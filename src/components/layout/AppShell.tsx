@@ -7,6 +7,46 @@ import { useEditorStore } from '@/store/editorStore'
 import { useEditorShortcuts } from '@/hooks/useEditorShortcuts'
 import { TextField } from '@/components/ui/fields'
 import { formatCurrency } from '@/utils/format'
+import { BudgetView } from '@/components/budget/BudgetView'
+import type { WorkspaceId } from '@/types'
+
+const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
+  { id: 'arquitetura', label: 'Arquitetura', dot: 'bg-sky-500' },
+  { id: 'estrutural', label: 'Estrutural', dot: 'bg-slate-500' },
+  { id: 'orcamento', label: 'Orçamento', dot: 'bg-emerald-500' },
+]
+
+/** Package switcher: modeling disciplines plus the budget workspace. */
+function PackageTabs() {
+  const active = useEditorStore((s) => s.activePackage)
+  const setActivePackage = useEditorStore((s) => s.setActivePackage)
+  const total = useEditorStore((s) => s.summary.estimatedTotal)
+  return (
+    <nav className="flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-0.5" aria-label="Pacotes">
+      {WORKSPACES.map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          onClick={() => setActivePackage(w.id)}
+          aria-pressed={active === w.id}
+          className={`flex items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1 text-sm font-medium transition ${
+            active === w.id
+              ? 'bg-white text-[var(--color-text)] shadow-[var(--shadow-sm)]'
+              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${w.dot}`} />
+          {w.label}
+          {w.id === 'orcamento' && (
+            <span className="hidden text-xs tabular-nums text-[var(--color-accent)] lg:inline">
+              {formatCurrency(total)}
+            </span>
+          )}
+        </button>
+      ))}
+    </nav>
+  )
+}
 
 export function AppShell() {
   useEditorShortcuts()
@@ -16,6 +56,8 @@ export function AppShell() {
   const redo = useEditorStore((s) => s.redo)
   const total = useEditorStore((s) => s.summary.estimatedTotal)
   // On narrow screens start with the panel closed so the 3D view keeps its space.
+  const activePackage = useEditorStore((s) => s.activePackage)
+  const inBudget = activePackage === 'orcamento'
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1000)
 
   return (
@@ -32,7 +74,7 @@ export function AppShell() {
           <TextField
             value={project?.meta.name ?? 'Projeto'}
             onCommit={(name) => updateMeta({ name })}
-            className="w-56 min-w-0 rounded-[var(--radius-sm)] border border-transparent bg-transparent px-2 py-1 text-sm font-semibold tracking-tight outline-none transition hover:border-[var(--color-border)] focus:border-[var(--color-accent)] focus:bg-white"
+            className="w-44 min-w-0 rounded-[var(--radius-sm)] border border-transparent bg-transparent px-2 py-1 text-sm font-semibold tracking-tight outline-none transition hover:border-[var(--color-border)] focus:border-[var(--color-accent)] focus:bg-white"
           />
           <div className="h-4 w-px bg-[var(--color-border)]" />
           <button
@@ -52,14 +94,15 @@ export function AppShell() {
             ↷
           </button>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="hidden font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight md:inline">
+        <PackageTabs />
+        <div className={`flex shrink-0 items-center gap-3 ${inBudget ? 'invisible' : ''}`}>
+          <span className="hidden font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight xl:inline">
             QuantificaBIM
           </span>
           <button
             type="button"
             onClick={() => setPanelOpen((o) => !o)}
-            title={panelOpen ? 'Recolher painel' : 'Mostrar propriedades e orçamento'}
+            title={panelOpen ? 'Recolher painel' : 'Mostrar características e custo'}
             className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
               panelOpen
                 ? 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
@@ -70,13 +113,19 @@ export function AppShell() {
           </button>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1">
+      {/* The 3D editor stays mounted (camera, drafts) while the budget is open. */}
+      <div className={`min-h-0 flex-1 ${inBudget ? 'hidden' : 'flex'}`}>
         <Toolbar />
         <main className="min-w-0 flex-1">
           <Viewport />
         </main>
         {panelOpen && <SidePanel />}
       </div>
+      {inBudget && (
+        <main className="min-h-0 flex-1">
+          <BudgetView />
+        </main>
+      )}
     </div>
   )
 }

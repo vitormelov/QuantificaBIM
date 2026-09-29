@@ -50,25 +50,36 @@ Habilite Email/Password no Authentication e crie a collection `projects` no Fire
 
 Sem configuração, o app funciona em **modo local** (auth mock + localStorage).
 
+## Pacotes
+
+O topo do editor alterna entre três áreas de trabalho:
+
+| Pacote | O que tem |
+|--------|-----------|
+| **Arquitetura** | Cômodo, piso, parede, forro, porta, janela |
+| **Estrutural** | Sapata, pilar, viga, laje (maciça ou treliçada) |
+| **Orçamento** | Orçamento geral: totais por pacote, serviços → insumos, curva ABC, BDI, relatório/CSV |
+
+No pacote de modelagem ativo, os elementos do outro pacote aparecem translúcidos (referência) e não recebem clique. Cada elemento declara seu pacote (`package` no `ElementModule`).
+
+O painel lateral tem duas abas: **Características** (dimensões, material, pavimento) e **Custo** (composições do elemento; cada uma abre nos insumos com coeficiente, quantidade e preço).
+
 ## Uso rápido
 
-1. Entre (qualquer e-mail no modo local)
-2. Crie um projeto
-3. **Cômodo (2)**: dois cliques criam piso + 4 paredes (paredes compartilhadas com cômodos vizinhos não são duplicadas)
-4. **Parede (4)**: cliques encadeados; clicar no ponto inicial fecha; `Esc` termina
-5. **Porta (6) / Janela (7)**: clique sobre uma parede — o vão é recortado e descontado da área
-6. **Forro (5)**: clique sobre um piso
-7. Ajuste material/acabamento no painel **Propriedades** — o preço acompanha
-8. Aba **Orçamento**: clique no preço unitário para ajustá-lo ao projeto; BDI no rodapé
-9. **Relatório do orçamento**: imprimir/PDF ou exportar CSV (Excel)
+1. Entre (qualquer e-mail no modo local) e crie um projeto
+2. **Arquitetura → Cômodo (2)**: dois cliques criam piso + 4 paredes
+3. **Parede (4)**: cliques encadeados; clicar no ponto inicial fecha; `Esc` termina
+4. **Porta (6) / Janela (7)**: clique sobre uma parede — o vão é recortado e descontado
+5. **Estrutural → Pilar (3)** nos cantos das paredes, **Viga (4)** ligando os pilares, **Laje (5)** pelos cantos, **Sapata (2)** sob os pilares
+6. **Orçamento**: ajuste o BDI e o preço de insumos (aba Insumos); exporte CSV ou imprima/PDF
 
-O cursor encaixa em vértices (verde) e no eixo de paredes (laranja), medido na tela — funciona mesmo mirando o topo da parede. Pavimentos acima do ativo ficam translúcidos e não bloqueiam cliques.
+O cursor encaixa em vértices (verde) e no eixo de paredes/vigas (laranja), medido na tela. Pavimentos acima do ativo ficam translúcidos.
 
 ## Atalhos
 
 | Atalho | Ação |
 |--------|------|
-| 1–9 | Ferramentas (na ordem da barra lateral) |
+| 1–9 | Ferramentas do pacote ativo (na ordem da barra lateral) |
 | Ctrl+Z | Desfazer |
 | Ctrl+Y / Ctrl+Shift+Z | Refazer |
 | Delete | Apagar seleção |
@@ -81,6 +92,12 @@ O cursor encaixa em vértices (verde) e no eixo de paredes (laranja), medido na 
 
 ## Custos
 
-Catálogo seed em `src/data/costCatalog.ts` (schema compatível SEINFRA, **preços fictícios**). Cada material/acabamento tem seu item. Troque apenas o `costCatalogService` para conectar à base real.
+Catálogo seed em `src/data/costCatalog.ts` (schema compatível SEINFRA/SINAPI, **preços fictícios**):
 
-Ajustes de preço e BDI ficam salvos por projeto (`document.budget`). No Firestore o documento é gravado como JSON (`documentJson`), pois o Firestore não aceita arrays aninhados (os vértices).
+- `INSUMOS` — materiais, mão de obra e equipamentos com preço unitário
+- `COMPOSICOES` — serviços com a lista de insumos × coeficiente; o preço da composição é calculado
+- `CATEGORIES` — categoria → pacote (estrutural/arquitetura) e ordem no orçamento
+
+Ajustes de preço do projeto são feitos **por insumo** e propagam para todas as composições que o usam; ficam salvos com o BDI em `document.budget`. Troque o `costCatalogService` para conectar à base real.
+
+No Firestore o documento é gravado como JSON (`documentJson`), pois o Firestore não aceita arrays aninhados (os vértices).

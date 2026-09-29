@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type {
   CostItem,
+  PackageId,
   ElementPlacement,
   ElementRecord,
   QuantityLineItem,
@@ -82,6 +83,8 @@ export interface ElementRenderProps {
 export interface ElementModule {
   type: string
   label: string
+  /** Discipline package the element belongs to */
+  package: PackageId
   defaultProps: Record<string, unknown>
   defaultName: (index: number) => string
   create: (args: CreateElementArgs) => Omit<ElementRecord, 'id' | 'meta'>
@@ -105,6 +108,10 @@ export type BuiltinToolId =
   | 'ceiling.create'
   | 'door.place'
   | 'window.place'
+  | 'footing.place'
+  | 'column.place'
+  | 'beam.draw'
+  | 'slab.draw'
 
 /** Future extension hooks — not implemented in v1 */
 export interface FutureExtensionSlot {

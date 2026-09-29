@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
-import { TOOLS } from '@/components/layout/tools'
+import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -18,6 +18,8 @@ export function useEditorShortcuts() {
 
       const store = useEditorStore.getState()
       const mod = e.ctrlKey || e.metaKey
+      // The budget view has no canvas tools.
+      if (store.activePackage === 'orcamento') return
 
       if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
@@ -54,9 +56,10 @@ export function useEditorShortcuts() {
         store.requestCamera('fit')
         return
       }
+      const tools = TOOLS_BY_PACKAGE[store.activePackage]
       const index = Number(e.key) - 1
-      if (Number.isInteger(index) && TOOLS[index]) {
-        store.setActiveTool(TOOLS[index].id)
+      if (Number.isInteger(index) && tools[index]) {
+        store.setActiveTool(tools[index].id)
       }
     }
 

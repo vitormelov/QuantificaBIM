@@ -1,38 +1,45 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { registry } from '@/engine/registry'
-import { groupBudget } from '@/engine/budget'
-import { useEditorStore } from '@/store/editorStore'
+import { pricingFor, useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatLength, formatNumber } from '@/utils/format'
 import { polygonArea, polygonPerimeter } from '@/geometry/polygon'
 import { getFloorProps } from '@/modules/floor'
 import { getWallProps, wallLength } from '@/geometry/wall'
 import { getCeilingProps } from '@/modules/ceiling'
 import { getOpeningProps } from '@/modules/door'
+import { footingMeasures } from '@/modules/structure/footing'
+import { columnMeasures } from '@/modules/structure/column'
+import { beamMeasures } from '@/modules/structure/beam'
+import { slabMeasures } from '@/modules/structure/slab'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
-import { BudgetReport } from '@/components/layout/BudgetReport'
+import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
+import { CATEGORY_LABELS } from '@/data/costCatalog'
 import type { ElementRecord } from '@/types'
 
-type Tab = 'props' | 'budget'
+type Tab = 'traits' | 'cost'
 
+/** Right panel: the selected element's characteristics and, separately, its cost breakdown. */
 export function SidePanel() {
-  const [tab, setTab] = useState<Tab>('props')
-  const [reportOpen, setReportOpen] = useState(false)
+  const [tab, setTab] = useState<Tab>('traits')
 
   return (
-    <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]">
+    <aside className="flex h-full w-[360px] shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]">
       <div className="flex border-b border-[var(--color-border)]">
-        <TabButton active={tab === 'props'} onClick={() => setTab('props')}>
-          Propriedades
+        <TabButton active={tab === 'traits'} onClick={() => setTab('traits')}>
+          Características
         </TabButton>
-        <TabButton active={tab === 'budget'} onClick={() => setTab('budget')}>
-          Orçamento
+        <TabButton active={tab === 'cost'} onClick={() => setTab('cost')}>
+          Custo
         </TabButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {tab === 'props' ? <PropertiesPanel /> : <BudgetPanel />}
+        {tab === 'traits' ? (
+          <CharacteristicsPanel onShowCost={() => setTab('cost')} />
+        ) : (
+          <ElementCostPanel />
+        )}
       </div>
-      <SummaryFooter onOpenReport={() => setReportOpen(true)} />
-      {reportOpen && <BudgetReport onClose={() => setReportOpen(false)} />}
+      <BudgetLink />
     </aside>
   )
 }
@@ -69,7 +76,7 @@ function Label({ children }: { children: ReactNode }) {
   )
 }
 
-function PropertiesPanel() {
+function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
   const selectedIds = useEditorStore((s) => s.selectedIds)
   const elements = useEditorStore((s) => s.elements)
   const levels = useEditorStore((s) => s.levels)
@@ -92,14 +99,8 @@ function PropertiesPanel() {
   if (selected.length === 0) {
     return (
       <div className="flex flex-col gap-3 text-sm leading-relaxed text-[var(--color-text-muted)]">
-        <p>Selecione um elemento no viewport para editar suas propriedades.</p>
-        <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5 text-xs">
-          <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
-          <p>
-            Use <b>Cômodo (2)</b>: dois cliques criam piso + 4 paredes. Depois insira portas e
-            janelas clicando nas paredes. O orçamento atualiza sozinho.
-          </p>
-        </div>
+        <p>Selecione um elemento no viewport para ver suas características.</p>
+        <QuickStart />
       </div>
     )
   }
@@ -113,7 +114,7 @@ function PropertiesPanel() {
             <li key={e.id}>{e.name}</li>
           ))}
         </ul>
-        <CostBadge value={costOf(selectedIds)} />
+        <CostBadge value={costOf(selectedIds)} onClick={onShowCost} />
         <button
           type="button"
           onClick={deleteSelected}
@@ -140,14 +141,14 @@ function PropertiesPanel() {
         <p className="mt-1 text-xs text-[var(--color-text-muted)]">{mod?.label ?? element.type}</p>
       </div>
 
-      <CostBadge value={costOf([element.id])} />
+      <CostBadge value={costOf([element.id])} onClick={onShowCost} />
 
       {liveStats.length > 0 && (
         <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5">
           {liveStats.map((s) => (
-            <div key={s.label} className="flex justify-between py-0.5 text-sm">
+            <div key={s.label} className="flex justify-between gap-2 py-0.5 text-sm">
               <span className="text-[var(--color-text-muted)]">{s.label}</span>
-              <span className="font-medium tabular-nums">{s.value}</span>
+              <span className="text-right font-medium tabular-nums">{s.value}</span>
             </div>
           ))}
         </div>
@@ -237,13 +238,39 @@ function PropertiesPanel() {
   )
 }
 
-function CostBadge({ value }: { value: number }) {
+function CostBadge({ value, onClick }: { value: number; onClick: () => void }) {
   return (
-    <div className="flex items-center justify-between rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] px-3 py-2">
-      <span className="text-xs font-medium text-[var(--color-accent)]">Custo direto do elemento</span>
+    <button
+      type="button"
+      onClick={onClick}
+      title="Ver composições e insumos"
+      className="flex items-center justify-between rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] px-3 py-2 text-left transition hover:brightness-95"
+    >
+      <span className="text-xs font-medium text-[var(--color-accent)]">Custo direto · ver composição ›</span>
       <span className="text-sm font-semibold tabular-nums text-[var(--color-accent)]">
         {formatCurrency(value)}
       </span>
+    </button>
+  )
+}
+
+function QuickStart() {
+  const pkg = useEditorStore((s) => s.activePackage)
+  return (
+    <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5 text-xs">
+      <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
+      {pkg === 'estrutural' ? (
+        <p>
+          <b>Pilar (3)</b> encaixa nos cantos das paredes; <b>Viga (4)</b> liga os pilares em
+          sequência; <b>Laje (5)</b> se desenha pelos cantos; <b>Sapata (2)</b> vai sob os
+          pilares. A arquitetura aparece translúcida como referência.
+        </p>
+      ) : (
+        <p>
+          Use <b>Cômodo (2)</b>: dois cliques criam piso + 4 paredes. Depois insira portas e
+          janelas clicando nas paredes. O orçamento atualiza sozinho.
+        </p>
+      )}
     </div>
   )
 }
@@ -289,180 +316,137 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Área', value: formatArea(o.width * o.height) },
     ]
   }
+  if (element.type === 'footing') {
+    const m = footingMeasures(element)
+    return [
+      { label: 'B × L × h', value: `${formatNumber(m.width)} × ${formatNumber(m.length)} × ${formatNumber(m.height)} m` },
+      { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
+      { label: 'Forma', value: formatArea(m.form) },
+      { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+      { label: 'Escavação', value: `${formatNumber(m.excavation)} m³` },
+    ]
+  }
+  if (element.type === 'column') {
+    const m = columnMeasures(element)
+    return [
+      { label: 'Seção', value: `${formatNumber(m.width)} × ${formatNumber(m.depth)} m` },
+      { label: 'Altura', value: formatLength(m.height) },
+      { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
+      { label: 'Forma', value: formatArea(m.form) },
+      { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+    ]
+  }
+  if (element.type === 'beam') {
+    const m = beamMeasures(element)
+    return [
+      { label: 'Vão', value: formatLength(m.length) },
+      { label: 'Seção', value: `${formatNumber(m.width)} × ${formatNumber(m.height)} m` },
+      { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
+      { label: 'Forma', value: formatArea(m.form) },
+      { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+    ]
+  }
+  if (element.type === 'slab') {
+    const m = slabMeasures(element)
+    return [
+      { label: 'Área', value: formatArea(m.area) },
+      { label: 'Perímetro', value: formatLength(m.perimeter) },
+      { label: m.precast ? 'Concreto (capa)' : 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
+      { label: 'Aço', value: `${formatNumber(m.steel, 1)} kg` },
+    ]
+  }
   return []
 }
 
-function BudgetPanel() {
+/** Cost tab: compositions of the selected element(s), each expandable into its insumos. */
+function ElementCostPanel() {
+  const selectedIds = useEditorStore((s) => s.selectedIds)
+  const elements = useEditorStore((s) => s.elements)
   const lineItems = useEditorStore((s) => s.summary.lineItems)
-  const overrides = useEditorStore((s) => s.budget.priceOverrides)
-  const setPriceOverride = useEditorStore((s) => s.setPriceOverride)
-  const [editing, setEditing] = useState<string | null>(null)
-  const [collapsed, setCollapsed] = useState<string[]>([])
+  const catalog = useEditorStore((s) => pricingFor(s.budget))
 
-  const groups = useMemo(() => groupBudget(lineItems), [lineItems])
+  const selected = elements.filter((e) => selectedIds.includes(e.id))
+  const lines = useMemo(
+    () => lineItems.filter((l) => l.elementId && selectedIds.includes(l.elementId)),
+    [lineItems, selectedIds],
+  )
+  const split = useMemo(() => costByType(lines, catalog), [lines, catalog])
+  const total = lines.reduce((a, l) => a + l.subtotal, 0)
 
-  if (groups.length === 0) {
+  if (selected.length === 0) {
     return (
-      <p className="text-sm text-[var(--color-text-muted)]">
-        Desenhe elementos para ver quantitativos e orçamento em tempo real.
-      </p>
+      <div className="flex flex-col gap-3 text-sm leading-relaxed text-[var(--color-text-muted)]">
+        <p>Selecione um elemento para ver quanto ele custa e do que esse custo é feito.</p>
+        <p className="text-xs">
+          Cada serviço (composição) abre em insumos: materiais, mão de obra e equipamentos. O
+          orçamento geral da obra fica no pacote <b>Orçamento</b>, no topo.
+        </p>
+      </div>
     )
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-xs text-[var(--color-text-muted)]">
-        Clique no preço unitário para ajustá-lo a este projeto.
-      </p>
-      {groups.map((group) => {
-        const isCollapsed = collapsed.includes(group.category)
-        return (
-          <section key={group.category}>
-            <button
-              type="button"
-              onClick={() =>
-                setCollapsed((c) =>
-                  isCollapsed ? c.filter((x) => x !== group.category) : [...c, group.category],
-                )
-              }
-              className="mb-2 flex w-full items-center justify-between text-left"
-            >
-              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                {isCollapsed ? '▸' : '▾'} {group.label}
-              </span>
-              <span className="text-sm font-semibold tabular-nums">
-                {formatCurrency(group.subtotal)}
-              </span>
-            </button>
-            {!isCollapsed && (
-              <div className="flex flex-col gap-2">
-                {group.items.map((item) => {
-                  const key = `${group.category}|${item.code}`
-                  const overridden = overrides[item.code] != null
-                  return (
-                    <div
-                      key={key}
-                      className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-[var(--color-accent)]">{item.code}</p>
-                          <p className="mt-0.5 text-sm leading-snug">{item.description}</p>
-                        </div>
-                        <p className="shrink-0 text-sm font-semibold tabular-nums">
-                          {formatCurrency(item.subtotal)}
-                        </p>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
-                        <span className="tabular-nums">
-                          {formatNumber(item.quantity)} {item.unit}
-                        </span>
-                        {editing === key ? (
-                          // onBlur bubbles after the field commits, so this also closes on "no change".
-                          <span className="flex items-center gap-1" onBlur={() => setEditing(null)}>
-                            R$
-                            <NumberField
-                              value={item.unitPrice}
-                              min={0}
-                              step={0.1}
-                              ariaLabel={`Preço unitário ${item.code}`}
-                              autoFocus
-                              className="w-20 rounded-[var(--radius-sm)] border border-[var(--color-accent)] px-1.5 py-0.5 text-right text-xs tabular-nums outline-none"
-                              onCommit={(n) => setPriceOverride(item.code, n)}
-                            />
-                            /{item.unit}
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1.5">
-                            {overridden && (
-                              <button
-                                type="button"
-                                title={`Voltar ao preço do catálogo (${formatCurrency(item.basePrice ?? 0)})`}
-                                onClick={() => setPriceOverride(item.code, null)}
-                                className="rounded bg-amber-50 px-1 text-[10px] font-medium text-amber-700 hover:bg-amber-100"
-                              >
-                                editado ↺
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setEditing(key)}
-                              className="tabular-nums underline decoration-dotted underline-offset-2 hover:text-[var(--color-text)]"
-                            >
-                              {formatCurrency(item.unitPrice)}/{item.unit}
-                            </button>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-
-function SummaryFooter({ onOpenReport }: { onOpenReport: () => void }) {
-  const summary = useEditorStore((s) => s.summary)
-  const bdi = useEditorStore((s) => s.budget.bdi)
-  const setBdi = useEditorStore((s) => s.setBdi)
+  const single = selected.length === 1 ? selected[0] : undefined
+  const mod = single ? registry.get(single.type) : undefined
 
   return (
-    <div className="border-t border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3">
-      <div className="grid grid-cols-2 gap-x-4">
-        <Row label="Pisos" value={formatArea(summary.floorsArea)} />
-        <Row label="Paredes" value={formatArea(summary.wallsArea)} />
-        <Row label="Forros" value={formatArea(summary.ceilingsArea)} />
-        <Row label="Rodapés" value={formatLength(summary.skirtingLength)} />
-        <Row label="Portas" value={String(summary.doorsCount)} />
-        <Row label="Janelas" value={String(summary.windowsCount)} />
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-sm font-semibold">{single ? single.name : `${selected.length} elementos`}</p>
+        {mod && <p className="text-xs text-[var(--color-text-muted)]">{mod.label}</p>}
       </div>
-      <div className="mt-2 border-t border-[var(--color-border)] pt-2">
-        <Row label="Custo direto" value={formatCurrency(summary.directTotal)} />
-        <div className="flex items-center justify-between py-0.5 text-sm">
-          <span className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
-            BDI
-            <NumberField
-              value={bdi}
-              min={0}
-              max={100}
-              step={0.5}
-              ariaLabel="BDI em porcentagem"
-              className="w-14 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:border-[var(--color-accent)]"
-              onCommit={setBdi}
-            />
-            %
+
+      <div className="rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] px-3 py-2.5">
+        <div className="flex items-baseline justify-between">
+          <span className="text-xs font-medium text-[var(--color-accent)]">Custo direto</span>
+          <span className="text-lg font-bold tabular-nums text-[var(--color-accent)]">
+            {formatCurrency(total)}
           </span>
-          <span className="font-medium tabular-nums">{formatCurrency(summary.bdiValue)}</span>
         </div>
+        {lines.length > 0 && (
+          <div className="mt-2">
+            <TypeSplitBar split={split} />
+          </div>
+        )}
       </div>
-      <div className="mt-2 flex items-center justify-between border-t border-[var(--color-border)] pt-2">
-        <span className="text-sm font-semibold">Valor estimado</span>
-        <span className="text-base font-bold tabular-nums text-[var(--color-accent)]">
-          {formatCurrency(summary.estimatedTotal)}
-        </span>
-      </div>
-      <button
-        type="button"
-        onClick={onOpenReport}
-        disabled={summary.lineItems.length === 0}
-        className="mt-3 w-full rounded-[var(--radius-md)] bg-[var(--color-accent)] py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
-      >
-        Relatório do orçamento
-      </button>
+
+      {lines.length === 0 ? (
+        <p className="text-sm text-[var(--color-text-muted)]">Esse elemento ainda não gera custo.</p>
+      ) : (
+        <>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {lines.length} composição(ões) · clique para abrir os insumos
+          </p>
+          {lines.map((line, i) => (
+            <div key={`${line.elementId}-${line.code}-${i}`}>
+              {!single && (
+                <p className="mb-1 text-[11px] text-[var(--color-text-muted)]">
+                  {elements.find((e) => e.id === line.elementId)?.name} ·{' '}
+                  {CATEGORY_LABELS[line.category] ?? line.category}
+                </p>
+              )}
+              <CompositionRow item={line} catalog={catalog} compact />
+            </div>
+          ))}
+        </>
+      )}
     </div>
   )
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** The overall total stays one click away, but lives in its own workspace. */
+function BudgetLink() {
+  const total = useEditorStore((s) => s.summary.estimatedTotal)
+  const setActivePackage = useEditorStore((s) => s.setActivePackage)
   return (
-    <div className="flex justify-between py-0.5 text-sm">
-      <span className="text-[var(--color-text-muted)]">{label}</span>
-      <span className="font-medium tabular-nums">{value}</span>
-    </div>
+    <button
+      type="button"
+      onClick={() => setActivePackage('orcamento')}
+      className="flex items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 text-left transition hover:bg-[var(--color-accent-soft)]"
+    >
+      <span className="text-sm text-[var(--color-text-muted)]">Orçamento da obra ›</span>
+      <span className="text-base font-bold tabular-nums text-[var(--color-accent)]">
+        {formatCurrency(total)}
+      </span>
+    </button>
   )
 }

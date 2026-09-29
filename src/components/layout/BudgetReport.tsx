@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { budgetToCsv, downloadText, groupBudget, slugify } from '@/engine/budget'
+import { budgetToCsv, downloadText, groupByPackage, slugify } from '@/engine/budget'
 import { useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatNumber } from '@/utils/format'
 
@@ -10,7 +10,7 @@ export function BudgetReport({ onClose }: { onClose: () => void }) {
   const summary = useEditorStore((s) => s.summary)
   const bdi = useEditorStore((s) => s.budget.bdi)
   const levels = useEditorStore((s) => s.levels)
-  const groups = useMemo(() => groupBudget(summary.lineItems), [summary.lineItems])
+  const groups = useMemo(() => groupByPackage(summary.lineItems), [summary.lineItems])
   const meta = project?.meta
 
   useEffect(() => {
@@ -92,8 +92,19 @@ export function BudgetReport({ onClose }: { onClose: () => void }) {
                 <th className="py-2 text-right font-medium">Subtotal</th>
               </tr>
             </thead>
-            {groups.map((g) => (
-              <tbody key={g.category} className="break-inside-avoid">
+            {groups.flatMap((p) => [
+              <tbody key={p.pkg}>
+                <tr>
+                  <td colSpan={5} className="border-b-2 border-[var(--color-text)] px-1 pb-1 pt-4 text-sm font-bold">
+                    {p.label}
+                  </td>
+                  <td className="border-b-2 border-[var(--color-text)] px-1 pb-1 pt-4 text-right text-sm font-bold tabular-nums">
+                    {formatCurrency(p.subtotal)}
+                  </td>
+                </tr>
+              </tbody>,
+              ...p.categories.map((g) => (
+              <tbody key={`${p.pkg}-${g.category}`} className="break-inside-avoid">
                 <tr className="bg-[var(--color-bg)]">
                   <td colSpan={5} className="px-1 py-1.5 text-xs font-semibold uppercase tracking-wide">
                     {g.label}
@@ -113,10 +124,17 @@ export function BudgetReport({ onClose }: { onClose: () => void }) {
                   </tr>
                 ))}
               </tbody>
-            ))}
+              )),
+            ])}
           </table>
 
           <div className="ml-auto mt-4 w-72 text-sm">
+            {groups.map((p) => (
+              <div key={p.pkg} className="flex justify-between py-1">
+                <span className="text-[var(--color-text-muted)]">{p.label}</span>
+                <span className="tabular-nums">{formatCurrency(p.subtotal)}</span>
+              </div>
+            ))}
             <div className="flex justify-between py-1">
               <span className="text-[var(--color-text-muted)]">Custo direto</span>
               <span className="tabular-nums">{formatCurrency(summary.directTotal)}</span>

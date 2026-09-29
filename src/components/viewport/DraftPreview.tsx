@@ -6,6 +6,8 @@ import type { Vec2 } from '@/types'
 
 const noRaycast = () => null
 const ACCENT = '#2563eb'
+const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw'])
+const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'wall.draw', 'beam.draw'])
 
 function DimLabel({ at, text }: { at: [number, number, number]; text: string }) {
   return (
@@ -37,7 +39,7 @@ export function DraftPreview() {
   const rubberFrom =
     activeToolId === 'measure'
       ? lastMeasure
-      : activeToolId === 'floor.draw' || activeToolId === 'wall.draw'
+      : CHAIN_TOOLS.has(activeToolId)
         ? lastDraft
         : null
 
@@ -54,7 +56,7 @@ export function DraftPreview() {
       ))}
 
       {/* Walls already exist along the chain, so only the floor outline needs a polyline. */}
-      {activeToolId === 'floor.draw' && draftVertices.length >= 2 && (
+      {POLYGON_TOOLS.has(activeToolId) && draftVertices.length >= 2 && (
         <Line
           points={draftVertices.map((v) => [v[0], 0.04, v[1]] as [number, number, number])}
           color={ACCENT}
@@ -63,7 +65,7 @@ export function DraftPreview() {
         />
       )}
 
-      {activeToolId === 'floor.draw' && draftVertices.length >= 3 && (
+      {POLYGON_TOOLS.has(activeToolId) && draftVertices.length >= 3 && (
         <Line
           points={[
             [lastDraft[0], 0.04, lastDraft[1]],

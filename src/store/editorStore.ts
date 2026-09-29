@@ -5,7 +5,7 @@ import { quantifyAll } from '@/engine/quantify'
 import { getByHost } from '@/engine/quantify'
 import type { SnapCandidate, SnapKind } from '@/engine/snap'
 import type { AuthUser } from '@/services/auth'
-import { costCatalogService } from '@/services/costCatalog'
+import { costCatalogService, type PricedCatalog } from '@/services/costCatalog'
 import { projectService } from '@/services/projects'
 import {
   DEFAULT_BUDGET,
@@ -17,6 +17,7 @@ import {
   type ProjectMeta,
   type QuantitySummary,
   type Vec2,
+  type WorkspaceId,
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
 import {
@@ -39,6 +40,8 @@ interface EditorState {
   elements: ElementRecord[]
   levels: Level[]
   budget: BudgetSettings
+  /** Current workspace: a modeling package or the budget view */
+  activePackage: WorkspaceId
   activeLevelId: string | null
   selectedIds: string[]
   activeToolId: string
@@ -58,6 +61,7 @@ interface EditorState {
   loadProject: (project: Project) => void
   clearProject: () => void
   setActiveTool: (toolId: string) => void
+  setActivePackage: (pkg: WorkspaceId) => void
   setActiveLevelId: (id: string) => void
   setLevels: (levels: Level[]) => void
   addPavement: () => boolean
@@ -106,8 +110,18 @@ const emptySummary: QuantitySummary = {
   lineItems: [],
 }
 
+let pricingCache: { budget: BudgetSettings; pricing: PricedCatalog } | null = null
+
+/** Priced catalog for the project's budget settings (memoized per settings object). */
+export function pricingFor(budget: BudgetSettings): PricedCatalog {
+  if (pricingCache?.budget !== budget) {
+    pricingCache = { budget, pricing: costCatalogService.priced(budget) }
+  }
+  return pricingCache.pricing
+}
+
 function recompute(elements: ElementRecord[], budget: BudgetSettings): QuantitySummary {
-  return quantifyAll(elements, costCatalogService.withOverrides(budget), budget.bdi)
+  return quantifyAll(elements, pricingFor(budget).items, budget.bdi)
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | null = null
@@ -119,6 +133,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   elements: [],
   levels: [],
   budget: DEFAULT_BUDGET,
+  activePackage: 'arquitetura',
   activeLevelId: null,
   selectedIds: [],
   activeToolId: 'select',
@@ -142,7 +157,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       project.document.levels?.length > 0
         ? project.document.levels
         : createDefaultLevels()
-    const budget = { ...DEFAULT_BUDGET, ...project.document.budget }
+    const stored = { ...DEFAULT_BUDGET, ...project.document.budget }
+    const budget = {
+      ...stored,
+      priceOverrides: costCatalogService.sanitizeOverrides(stored.priceOverrides ?? {}),
+    }
     set({
       project,
       elements: structuredClone(project.document.elements),
@@ -183,6 +202,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       saveStatus: 'idle',
     })
   },
+
+  setActivePackage: (pkg) =>
+    set({
+      activePackage: pkg,
+      activeToolId: 'select',
+      selectedIds: [],
+      draftVertices: [],
+      measurePoints: [],
+      measureDistance: null,
+      snapCursor: null,
+    }),
 
   setActiveTool: (toolId) =>
     set({
@@ -432,7 +462,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setPriceOverride: (code, price) => {
     const priceOverrides = { ...get().budget.priceOverrides }
-    const base = costCatalogService.findByCode(code)?.unitPrice
+    const base = costCatalogService.findInsumo(code)?.price
     if (price == null || !Number.isFinite(price) || price < 0 || price === base) {
       delete priceOverrides[code]
     } else {
@@ -512,6 +542,22 @@ export function getSnapCandidates(state: EditorState): SnapCandidate[] {
     } else if (el.type === 'floor') {
       const heights = [y, y + Number(el.props.thickness ?? 0.1)]
       for (const point of (el.props.vertices as Vec2[]) ?? []) out.push({ point, heights })
+    } else if (el.type === 'beam') {
+      const top = y + (level?.height ?? 3)
+      const heights = [y, top]
+      const start = el.props.start as Vec2 | undefined
+      const end = el.props.end as Vec2 | undefined
+      if (start && end) {
+        out.push({ point: start, heights }, { point: end, heights })
+        out.push({ point: start, segmentTo: end, heights })
+      }
+    } else if (el.type === 'slab') {
+      const heights = [y, y + (level?.height ?? 3)]
+      for (const point of (el.props.vertices as Vec2[]) ?? []) out.push({ point, heights })
+    } else if (el.type === 'column' || el.type === 'footing') {
+      const point = el.props.position as Vec2 | undefined
+      const top = el.type === 'column' ? y + Number(el.props.height ?? 3) : y
+      if (point) out.push({ point, heights: [y, top] })
     }
   }
   return out

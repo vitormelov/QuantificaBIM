@@ -3,6 +3,10 @@ import { floorModule } from '@/modules/floor'
 import { wallModule } from '@/modules/wall'
 import { ceilingModule, createCeilingFromFloor } from '@/modules/ceiling'
 import { doorModule, windowModule } from '@/modules/door'
+import { footingModule } from '@/modules/structure/footing'
+import { columnModule } from '@/modules/structure/column'
+import { beamModule } from '@/modules/structure/beam'
+import { slabModule } from '@/modules/structure/slab'
 import type { ToolDefinition } from '@/engine/types'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { segmentCoveredByWall } from '@/geometry/wall'
@@ -121,6 +125,10 @@ export function registerAllModules() {
   registry.register(ceilingModule)
   registry.register(doorModule)
   registry.register(windowModule)
+  registry.register(footingModule)
+  registry.register(columnModule)
+  registry.register(beamModule)
+  registry.register(slabModule)
   for (const tool of builtinTools) {
     registry.registerTool(tool)
   }

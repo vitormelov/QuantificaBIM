@@ -241,6 +241,7 @@ function openingTool(type: 'door' | 'window') {
 export const doorModule: ElementModule = {
   type: 'door',
   label: 'Porta',
+  package: 'arquitetura',
   defaultProps: {
     width: 0.8,
     height: 2.1,
@@ -299,6 +300,7 @@ export const doorModule: ElementModule = {
 export const windowModule: ElementModule = {
   type: 'window',
   label: 'Janela',
+  package: 'arquitetura',
   defaultProps: {
     width: 1.2,
     height: 1.0,

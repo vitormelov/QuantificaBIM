@@ -1,21 +1,24 @@
 import { useEditorStore } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
-import { TOOLS } from '@/components/layout/tools'
+import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 
 export function Toolbar() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
   const setActiveTool = useEditorStore((s) => s.setActiveTool)
   const selectedIds = useEditorStore((s) => s.selectedIds)
   const elements = useEditorStore((s) => s.elements)
+  const activePackage = useEditorStore((s) => s.activePackage)
+  if (activePackage === 'orcamento') return null
+  const tools = TOOLS_BY_PACKAGE[activePackage]
 
-  const selectedFloor = elements.find(
+  const selectedFloor = activePackage === 'arquitetura' && elements.find(
     (e) => selectedIds.includes(e.id) && e.type === 'floor',
   )
 
   return (
     <aside className="flex h-full w-[76px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-2">
-      {TOOLS.map((tool, i) => {
+      {tools.map((tool, i) => {
         const active = activeToolId === tool.id
         return (
           <button

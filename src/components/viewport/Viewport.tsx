@@ -17,7 +17,16 @@ import { formatLength, formatNumber } from '@/utils/format'
 import type { Vec2, Vec3 } from '@/types'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
-const DRAW_TOOLS = new Set(['floor.draw', 'wall.draw', 'room.draw', 'measure'])
+const DRAW_TOOLS = new Set([
+  'floor.draw',
+  'wall.draw',
+  'room.draw',
+  'measure',
+  'footing.place',
+  'column.place',
+  'beam.draw',
+  'slab.draw',
+])
 /** Tools that act on the clicked element */
 const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete'])
 
@@ -90,6 +99,7 @@ function SceneContent() {
   const activeLevelId = useEditorStore((s) => s.activeLevelId)
   const levels = useEditorStore((s) => s.levels)
   const hiddenTypes = useEditorStore((s) => s.hiddenTypes)
+  const activePackage = useEditorStore((s) => s.activePackage)
   const activeLevel = levels.find((l) => l.id === activeLevelId) ?? levels[0]
   const activeY = activeLevel?.elevation ?? 0
   const getThree = useThree((s) => s.get)
@@ -132,7 +142,10 @@ function SceneContent() {
       const mod = registry.get(el.type)
       if (!mod) return null
       const Render = mod.Render
-      const ghost = (levelElevation.get(el.placement.levelId) ?? 0) > activeY + 1e-3
+      // Context, not editable: levels above the active one and the other package's elements.
+      const ghost =
+        (levelElevation.get(el.placement.levelId) ?? 0) > activeY + 1e-3 ||
+        (activePackage !== 'orcamento' && mod.package !== activePackage)
       return (
         <Render
           key={el.id}
@@ -143,7 +156,7 @@ function SceneContent() {
         />
       )
     })
-  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY])
+  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage])
 
   return (
     <>
@@ -257,6 +270,18 @@ function ViewportHints() {
         return 'Clique sobre uma parede para inserir a janela'
       case 'ceiling.create':
         return 'Clique sobre um piso para criar o forro'
+      case 'footing.place':
+        return 'Clique para posicionar a sapata (encaixa em cantos e pilares)'
+      case 'column.place':
+        return 'Clique para posicionar o pilar (encaixa nos cantos das paredes)'
+      case 'beam.draw':
+        return draftVertices.length === 0
+          ? 'Clique no início da viga'
+          : 'Clique para continuar a viga · no ponto inicial fecha · Esc termina'
+      case 'slab.draw':
+        return draftVertices.length === 0
+          ? 'Clique nos cantos da laje. Feche no primeiro ponto.'
+          : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
       case 'measure':
         return measureDistance != null
           ? `Distância: ${formatLength(measureDistance)} · clique para medir de novo`

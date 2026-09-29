@@ -14,8 +14,7 @@ import {
   wallYaw,
 } from '@/geometry/wall'
 import { useEditorStore } from '@/store/editorStore'
-import { pointsEqual, distance2 } from '@/geometry/polygon'
-import { acceptDrawClick } from '@/utils/drawGuard'
+import { chainClick, nextIndex } from '@/modules/drawing'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
@@ -78,6 +77,7 @@ const WallRender = memo(WallMesh)
 export const wallModule: ElementModule = {
   type: 'wall',
   label: 'Parede',
+  package: 'arquitetura',
   defaultProps: {
     height: 2.8,
     thickness: 0.15,
@@ -132,14 +132,12 @@ export const wallModule: ElementModule = {
     const grossArea = length * w.height
     const netArea = Math.max(0, grossArea - openingArea)
     const bothFaces = netArea * 2
-    const mortarM3 = netArea * w.thickness * 0.18
 
     const materialCode = MATERIAL_CODES[w.material] ?? MATERIAL_CODES.bloco_ceramico
     const finishCodes = FINISH_CODES[w.finish] ?? FINISH_CODES.reboco
 
     return compactLines([
       primaryLine(lineFromCatalog(ctx.catalog, materialCode, netArea, 'parede', el.id, el.type)),
-      lineFromCatalog(ctx.catalog, '04.030.001', mortarM3, 'parede', el.id, el.type),
       ...finishCodes.map((code) =>
         lineFromCatalog(ctx.catalog, code, bothFaces, 'parede', el.id, el.type),
       ),
@@ -177,36 +175,12 @@ export const wallModule: ElementModule = {
       icon: 'wall',
       elementType: 'wall',
       /** Chained drawing: each click ends one wall and starts the next. Esc finishes. */
-      onPointerDown: (event) => {
-        if (!acceptDrawClick(event.snapped, 150)) return
-
-        const store = useEditorStore.getState()
-        const pt = event.snapped
-        const chain = store.draftVertices
-
-        if (chain.length === 0) {
-          store.setDraftVertices([pt])
-          return
-        }
-
-        const start = chain[chain.length - 1]
-        if (distance2(start, pt) < 0.25) return
-
-        const count = store.elements.filter((e) => e.type === 'wall').length + 1
-        store.addElement(
-          wallModule.create({
-            name: wallModule.defaultName(count),
-            props: { start, end: pt },
-          }),
-        )
-
-        // Clicking the chain's first point closes the loop and ends the chain.
-        if (chain.length >= 2 && pointsEqual(pt, chain[0], 0.05)) {
-          store.setDraftVertices([])
-          return
-        }
-        store.setDraftVertices([...chain, pt])
-      },
+      onPointerDown: (event) =>
+        chainClick(event, (start, end) => {
+          useEditorStore.getState().addElement(
+            wallModule.create({ name: wallModule.defaultName(nextIndex('wall')), props: { start, end } }),
+          )
+        }),
     },
   ],
   Render: WallRender,

@@ -8,11 +8,10 @@ import {
   isSelfIntersecting,
   polygonArea,
   polygonPerimeter,
-  pointsEqual,
 } from '@/geometry/polygon'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
-import { acceptDrawClick } from '@/utils/drawGuard'
+import { nextIndex, polygonClick } from '@/modules/drawing'
 import { createHorizontalShape } from '@/geometry/shape'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
@@ -75,6 +74,7 @@ const FloorRender = memo(FloorMesh)
 export const floorModule: ElementModule = {
   type: 'floor',
   label: 'Piso',
+  package: 'arquitetura',
   defaultProps: {
     vertices: [],
     thickness: 0.1,
@@ -143,32 +143,12 @@ export const floorModule: ElementModule = {
       label: 'Piso',
       icon: 'floor',
       elementType: 'floor',
-      onPointerDown: (event) => {
-        if (!acceptDrawClick(event.snapped, 200)) return
-
-        const store = useEditorStore.getState()
-        const pt = event.snapped
-        const verts = [...store.draftVertices]
-
-        if (verts.length >= 3 && pointsEqual(pt, verts[0], 0.3)) {
-          if (isSelfIntersecting(verts)) {
-            store.notify('Polígono inválido: as bordas do piso se cruzam')
-            return
-          }
-          const count = store.elements.filter((e) => e.type === 'floor').length + 1
-          store.addElement(
-            floorModule.create({
-              name: floorModule.defaultName(count),
-              props: { vertices: verts },
-            }),
+      onPointerDown: (event) =>
+        polygonClick(event, 'do piso', (vertices) => {
+          useEditorStore.getState().addElement(
+            floorModule.create({ name: floorModule.defaultName(nextIndex('floor')), props: { vertices } }),
           )
-          store.setDraftVertices([])
-          return
-        }
-
-        if (verts.length > 0 && pointsEqual(pt, verts[verts.length - 1], 0.15)) return
-        store.setDraftVertices([...verts, pt])
-      },
+        }),
     },
   ],
   Render: FloorRender,

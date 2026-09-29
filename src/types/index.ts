@@ -80,6 +80,31 @@ export interface Project {
   document: ProjectDocument
 }
 
+/** Modeling packages ("disciplinas"); the budget has its own view */
+export type PackageId = 'arquitetura' | 'estrutural'
+export type WorkspaceId = PackageId | 'orcamento'
+
+export type InsumoType = 'material' | 'mao_de_obra' | 'equipamento'
+
+/** Basic resource (material, labor hour, equipment) with a unit price */
+export interface Insumo {
+  code: string
+  description: string
+  unit: string
+  type: InsumoType
+  price: number
+}
+
+/** Service composition: a unit of work made of insumos × coefficients */
+export interface Composicao {
+  code: string
+  description: string
+  origin: string
+  unit: string
+  items: { insumo: string; coef: number }[]
+}
+
+/** A composition priced from its insumos (the unit the budget lines reference) */
 export interface CostItem {
   code: string
   description: string

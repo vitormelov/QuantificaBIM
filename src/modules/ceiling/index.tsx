@@ -57,6 +57,7 @@ const CeilingRender = memo(CeilingMesh)
 export const ceilingModule: ElementModule = {
   type: 'ceiling',
   label: 'Forro',
+  package: 'arquitetura',
   defaultProps: {
     vertices: [],
     height: 2.7,
