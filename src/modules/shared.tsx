@@ -3,6 +3,17 @@ import type { ElementRenderProps } from '@/engine/types'
 
 export const SELECTION_COLOR = '#2563eb'
 
+let dragEndedAt = 0
+
+/** Call when a drag finishes, so the click fired on release isn't treated as "click on empty space". */
+export function markDragEnd() {
+  dragEndedAt = performance.now()
+}
+
+export function justDragged() {
+  return performance.now() - dragEndedAt < 250
+}
+
 /**
  * Material props for elements drawn as translucent context (levels above the active one).
  * Pair with `key={materialKey(ghost)}`: three.js won't rebuild a material whose

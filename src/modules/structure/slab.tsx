@@ -8,6 +8,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { isSelfIntersecting, polygonArea, polygonPerimeter } from '@/geometry/polygon'
 import { createHorizontalShape } from '@/geometry/shape'
 import { defaultPlacement } from '@/utils/levels'
+import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
 import { nextIndex, polygonClick } from '@/modules/drawing'
 import {
@@ -23,8 +24,12 @@ const TOPPING = 0.04
 /** Distribution mesh + negative reinforcement for precast slabs, kg/m² */
 const PRECAST_STEEL = 1.2
 
+/** 'teto': top at the story height (under the level above) · 'piso': top at the level's base */
+export type SlabMode = 'teto' | 'piso'
+
 export interface SlabProps {
   vertices: Vec2[]
+  mode: SlabMode
   kind: string
   thickness: number
   steelRate: number
@@ -35,6 +40,7 @@ export function getSlabProps(el: ElementRecord): SlabProps {
   const p = el.props
   return {
     vertices: (p.vertices as Vec2[]) ?? [],
+    mode: p.mode === 'piso' ? 'piso' : 'teto',
     kind: String(p.kind ?? 'macica'),
     thickness: Number(p.thickness ?? 0.1),
     steelRate: Number(p.steelRate ?? 80),
@@ -58,9 +64,12 @@ export function slabMeasures(el: ElementRecord) {
 }
 
 function SlabMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
-  const top = useLevelTop(element)
-  const { vertices, thickness, color } = getSlabProps(element)
+  const levelTop = useLevelTop(element)
+  const baseY = useElementBaseY(element)
+  const { vertices, thickness, color, mode } = getSlabProps(element)
   if (vertices.length < 3) return null
+  // Piso: the slab's top is the level itself (finishes go on top of it).
+  const top = mode === 'piso' ? baseY : levelTop
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
@@ -81,6 +90,7 @@ export const slabModule: ElementModule = {
   package: 'estrutural',
   defaultProps: {
     vertices: [],
+    mode: 'teto',
     kind: 'macica',
     thickness: 0.1,
     steelRate: 80,
@@ -122,6 +132,15 @@ export const slabModule: ElementModule = {
     ])
   },
   propertiesSchema: [
+    {
+      key: 'mode',
+      label: 'Posição',
+      type: 'select',
+      options: [
+        { value: 'teto', label: 'Teto — no alto do pavimento' },
+        { value: 'piso', label: 'Piso — na base do pavimento' },
+      ],
+    },
     {
       key: 'kind',
       label: 'Tipo',

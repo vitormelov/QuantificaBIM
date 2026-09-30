@@ -12,6 +12,7 @@ import { SnapTracker } from '@/components/viewport/SnapTracker'
 import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
 import { screenProjector } from '@/components/viewport/screen'
+import { justDragged } from '@/modules/shared'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
 import type { Vec2, Vec3 } from '@/types'
@@ -107,6 +108,7 @@ function SceneContent() {
   const onGroundClick = useCallback((e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     if (e.nativeEvent.button !== 0 || e.nativeEvent.shiftKey) return
+    if (justDragged()) return
     if (!claimDispatch()) return
     const store = useEditorStore.getState()
     if (store.activeToolId === 'select') {

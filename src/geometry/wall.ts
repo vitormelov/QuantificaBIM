@@ -143,3 +143,24 @@ export function segmentCoveredByWall(a: Vec2, b: Vec2, walls: ElementRecord[]): 
     )
   })
 }
+
+/** Room for an opening along a wall, in meters from the wall start along its axis. */
+export interface OpeningRange {
+  length: number
+  /** Inner face of the wall joined at the start (0 if that end is free) */
+  startFace: number
+  /** Inner face of the wall joined at the end (length if that end is free) */
+  endFace: number
+}
+
+export function openingRange(wall: ElementRecord, elements: ElementRecord[]): OpeningRange {
+  const w = getWallProps(wall)
+  const length = wallLength(w.start, w.end)
+  const [extStart, extEnd] = wallEndExtensions(wall, elements)
+  return { length, startFace: extStart, endFace: length - extEnd }
+}
+
+/** Clear distances from an opening's edges to the start and end corners. */
+export function openingGaps(center: number, width: number, range: OpeningRange): [number, number] {
+  return [center - width / 2 - range.startFace, range.endFace - (center + width / 2)]
+}

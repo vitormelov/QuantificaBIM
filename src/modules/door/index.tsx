@@ -1,14 +1,31 @@
-import { memo, type ReactNode } from 'react'
-import { Outlines } from '@react-three/drei'
+import { memo, useState, type ReactNode } from 'react'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
+import { Html, Line, Outlines } from '@react-three/drei'
+import * as THREE from 'three'
 import type { ElementModule, ElementRenderProps, ToolPointerEvent } from '@/engine/types'
 import { compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
-import { getWallProps, projectOntoWall, wallYaw, wallLength } from '@/geometry/wall'
+import {
+  getWallProps,
+  openingGaps,
+  openingRange,
+  projectOntoWall,
+  wallNormal,
+  wallYaw,
+  type OpeningRange,
+} from '@/geometry/wall'
 import { useEditorStore } from '@/store/editorStore'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { formatNumber } from '@/utils/format'
+import {
+  elementClick,
+  ghostMaterial,
+  markDragEnd,
+  materialKey,
+  SELECTION_COLOR,
+} from '@/modules/shared'
 
 export interface OpeningProps {
   width: number
@@ -31,8 +48,63 @@ export function getOpeningProps(el: ElementRecord): OpeningProps {
   }
 }
 
-/** Snap step along the wall when placing openings (m) */
+/** Snap step for the clear distance to the nearest corner (m) */
 const OPENING_STEP = 0.05
+
+/** Other openings on the same wall, as center/half-width in meters along the wall. */
+function neighbours(wallId: string, elements: ElementRecord[], length: number, excludeId?: string) {
+  return elements
+    .filter((e) => e.relations.hostId === wallId && e.id !== excludeId)
+    .map((e) => {
+      const op = getOpeningProps(e)
+      return { center: op.offset * length, half: op.width / 2 }
+    })
+}
+
+/**
+ * Where an opening centered near `raw` should go: the clear distance to the nearest corner is
+ * rounded to 5 cm (so "0,10 m do canto" is exact, and 0 means flush in the corner).
+ * Returns null if it doesn't fit or would overlap another opening.
+ */
+export function fitOpening(
+  raw: number,
+  width: number,
+  range: OpeningRange,
+  others: { center: number; half: number }[],
+): number | null {
+  const half = width / 2
+  const min = range.startFace + half
+  const max = range.endFace - half
+  if (max < min - 1e-9) return null
+  const [gapStart, gapEnd] = openingGaps(raw, width, range)
+  let c =
+    gapStart <= gapEnd
+      ? min + Math.max(0, Math.round(gapStart / OPENING_STEP) * OPENING_STEP)
+      : max - Math.max(0, Math.round(gapEnd / OPENING_STEP) * OPENING_STEP)
+  c = Math.max(min, Math.min(max, c))
+  if (others.some((o) => Math.abs(o.center - c) < o.half + half - 1e-6)) return null
+  return c
+}
+
+/** Moves an opening so its edge sits `gap` meters from the start (or end) corner. */
+export function setOpeningGap(opening: ElementRecord, side: 'start' | 'end', gap: number) {
+  const store = useEditorStore.getState()
+  const wall = store.elements.find((e) => e.id === opening.relations.hostId)
+  if (!wall) return
+  const range = openingRange(wall, store.elements)
+  const { width } = getOpeningProps(opening)
+  const center =
+    side === 'start' ? range.startFace + Math.max(0, gap) + width / 2 : range.endFace - Math.max(0, gap) - width / 2
+  const min = range.startFace + width / 2
+  const max = range.endFace - width / 2
+  const c = Math.max(min, Math.min(max, center))
+  const others = neighbours(wall.id, store.elements, range.length, opening.id)
+  if (others.some((o) => Math.abs(o.center - c) < o.half + width / 2 - 1e-6)) {
+    store.notify('Nessa posição a abertura encostaria em outra')
+    return
+  }
+  store.updateElementProps(opening.id, { offset: c / range.length })
+}
 
 function placeOpeningOnWall(
   type: 'door' | 'window',
@@ -41,26 +113,17 @@ function placeOpeningOnWall(
 ) {
   const store = useEditorStore.getState()
   const mod = type === 'door' ? doorModule : windowModule
-  const defaults = mod.defaultProps as { width: number; height: number }
+  const { width } = mod.defaultProps as { width: number }
   const w = getWallProps(wall)
-  const length = wallLength(w.start, w.end)
-  if (length < defaults.width + 0.1) {
+  const range = openingRange(wall, store.elements)
+  if (range.endFace - range.startFace < width) {
     store.notify('Parede curta demais para essa abertura')
     return
   }
 
   const proj = projectOntoWall(clickPoint, w.start, w.end)
-  const halfW = defaults.width / 2
-  const along = Math.round((proj.t * length) / OPENING_STEP) * OPENING_STEP
-  const center = Math.max(halfW + 0.05, Math.min(length - halfW - 0.05, along))
-
-  const overlaps = store.elements.some((e) => {
-    if (e.relations.hostId !== wall.id) return false
-    const op = getOpeningProps(e)
-    const c = op.offset * length
-    return Math.abs(c - center) < op.width / 2 + halfW
-  })
-  if (overlaps) {
+  const center = fitOpening(proj.t * range.length, width, range, neighbours(wall.id, store.elements, range.length))
+  if (center == null) {
     store.notify('Já existe uma abertura nesse trecho da parede')
     return
   }
@@ -69,7 +132,7 @@ function placeOpeningOnWall(
   store.addElement(
     mod.create({
       name: mod.defaultName(count),
-      props: { offset: center / length },
+      props: { offset: center / range.length },
       relations: { hostId: wall.id },
       placement: { ...wall.placement },
     }),
@@ -117,6 +180,9 @@ function OpeningMesh({
 }: ElementRenderProps & { kind: 'door' | 'window' }) {
   const host = useEditorStore((s) => s.elements.find((e) => e.id === element.relations.hostId))
   const hostBaseY = useElementBaseY(host ?? element)
+  const camera = useThree((s) => s.camera)
+  const gl = useThree((s) => s.gl)
+  const [dragging, setDragging] = useState(false)
   if (!host) return null
 
   const w = getWallProps(host)
@@ -184,14 +250,116 @@ function OpeningMesh({
     )
   }
 
+  const canDrag = () => !ghost && useEditorStore.getState().activeToolId === 'select'
+
+  /** Select tool: press and drag slides the opening along its wall. */
+  const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (e.nativeEvent.button !== 0 || e.nativeEvent.shiftKey || !canDrag()) return
+    e.stopPropagation()
+    const store = useEditorStore.getState()
+    store.selectOne(element.id)
+
+    const wall = host
+    const before = structuredClone(store.elements)
+    const width = op.width
+    const n = wallNormal(w.start, w.end)
+    const wallPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      new THREE.Vector3(n[0], 0, n[1]),
+      new THREE.Vector3(w.start[0], y, w.start[1]),
+    )
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y)
+    const raycaster = new THREE.Raycaster()
+    const ndc = new THREE.Vector2()
+    const hit = new THREE.Vector3()
+    let moved = false
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = gl.domElement.getBoundingClientRect()
+      ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(ndc, camera)
+      // Looking down (planta) the wall plane is edge-on, so use a horizontal plane instead.
+      const plane = Math.abs(raycaster.ray.direction.y) > 0.5 ? floorPlane : wallPlane
+      if (!raycaster.ray.intersectPlane(plane, hit)) return
+      const s = useEditorStore.getState()
+      const range = openingRange(wall, s.elements)
+      const raw = projectOntoWall([hit.x, hit.z], w.start, w.end).t * range.length
+      const c = fitOpening(raw, width, range, neighbours(wall.id, s.elements, range.length, element.id))
+      if (c == null) return
+      const offset = c / range.length
+      const current = Number(s.elements.find((el) => el.id === element.id)?.props.offset)
+      if (Math.abs(offset - current) < 1e-9) return
+      s.previewElementProps(element.id, { offset })
+      moved = true
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      gl.domElement.style.cursor = ''
+      setDragging(false)
+      if (moved) {
+        useEditorStore.getState().commitPreview(before)
+        markDragEnd()
+      }
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    gl.domElement.style.cursor = 'grabbing'
+    setDragging(true)
+  }
+
   return (
-    <group
-      position={[x, y, z]}
-      rotation={[0, yaw, 0]}
-      onClick={elementClick(element.id, onSelect, ghost)}
-      userData={{ elementId: element.id }}
-    >
-      {parts}
+    <>
+      <group
+        position={[x, y, z]}
+        rotation={[0, yaw, 0]}
+        onClick={elementClick(element.id, onSelect, ghost)}
+        onPointerDown={onPointerDown}
+        onPointerOver={() => {
+          if (canDrag()) gl.domElement.style.cursor = 'grab'
+        }}
+        onPointerOut={() => {
+          if (!dragging) gl.domElement.style.cursor = ''
+        }}
+        userData={{ elementId: element.id }}
+      >
+        {parts}
+      </group>
+      {(selected || dragging) && !ghost && (
+        <OpeningDims wall={host} opening={element} labelY={y + op.height / 2 + 0.2} />
+      )}
+    </>
+  )
+}
+
+/** Clear distances from the opening to each corner, drawn along the wall above it. */
+function OpeningDims({ wall, opening, labelY }: { wall: ElementRecord; opening: ElementRecord; labelY: number }) {
+  const elements = useEditorStore((s) => s.elements)
+  const w = getWallProps(wall)
+  const range = openingRange(wall, elements)
+  const op = getOpeningProps(opening)
+  const center = op.offset * range.length
+  const [gapStart, gapEnd] = openingGaps(center, op.width, range)
+  const at = (along: number): [number, number, number] => [
+    w.start[0] + ((w.end[0] - w.start[0]) * along) / range.length,
+    labelY,
+    w.start[1] + ((w.end[1] - w.start[1]) * along) / range.length,
+  ]
+  const spans: [number, number, number][] = [
+    [range.startFace, center - op.width / 2, gapStart],
+    [center + op.width / 2, range.endFace, gapEnd],
+  ]
+  return (
+    <group>
+      {spans.map(([a, b, gap], i) => (
+        <group key={i}>
+          <Line points={[at(a), at(b)]} color="#d97706" lineWidth={1.5} raycast={() => null} />
+          <Html position={at((a + b) / 2)} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+            <div className="whitespace-nowrap rounded-md bg-amber-600 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white shadow">
+              {gap < 0.005 ? 'no canto' : `${formatNumber(gap)} m`}
+            </div>
+          </Html>
+        </group>
+      ))}
     </group>
   )
 }

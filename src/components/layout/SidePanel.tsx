@@ -4,9 +4,9 @@ import { pricingFor, useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatLength, formatNumber } from '@/utils/format'
 import { polygonArea, polygonPerimeter } from '@/geometry/polygon'
 import { getFloorProps } from '@/modules/floor'
-import { getWallProps, wallLength } from '@/geometry/wall'
+import { getWallProps, openingGaps, openingRange, wallLength } from '@/geometry/wall'
 import { getCeilingProps } from '@/modules/ceiling'
-import { getOpeningProps } from '@/modules/door'
+import { getOpeningProps, setOpeningGap } from '@/modules/door'
 import { footingMeasures } from '@/modules/structure/footing'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
@@ -198,6 +198,8 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
         )
       })}
 
+      {isHosted && <OpeningPosition element={element} elements={elements} />}
+
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
           <p className="mb-2 text-xs font-semibold text-[var(--color-text)]">Pavimento</p>
@@ -234,6 +236,49 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       >
         Apagar {mod?.label.toLowerCase() ?? 'elemento'}
       </button>
+    </div>
+  )
+}
+
+/** Door/window position as clear distances to the wall's two corners. */
+function OpeningPosition({ element, elements }: { element: ElementRecord; elements: ElementRecord[] }) {
+  const wall = elements.find((e) => e.id === element.relations.hostId)
+  if (!wall) return null
+  const range = openingRange(wall, elements)
+  const op = getOpeningProps(element)
+  const [gapStart, gapEnd] = openingGaps(op.offset * range.length, op.width, range)
+  const round = (n: number) => Math.round(Math.max(0, n) * 1000) / 1000
+
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Posição na parede</p>
+      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        Distância livre até cada canto. Você também pode arrastar a abertura na parede com a
+        ferramenta Selecionar.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label>Até o canto inicial (m)</Label>
+          <NumberField
+            value={round(gapStart)}
+            min={0}
+            step={0.05}
+            onCommit={(gap) => setOpeningGap(element, 'start', gap)}
+          />
+        </div>
+        <div>
+          <Label>Até o canto final (m)</Label>
+          <NumberField
+            value={round(gapEnd)}
+            min={0}
+            step={0.05}
+            onCommit={(gap) => setOpeningGap(element, 'end', gap)}
+          />
+        </div>
+      </div>
+      <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
+        Parede: {wall.name} · vão livre {formatLength(range.endFace - range.startFace)}
+      </p>
     </div>
   )
 }

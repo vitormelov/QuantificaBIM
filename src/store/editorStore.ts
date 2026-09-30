@@ -84,6 +84,10 @@ interface EditorState {
   addElements: (elements: NewElement[]) => string[]
   updateElement: (id: string, patch: Partial<ElementRecord>) => void
   updateElementProps: (id: string, props: Record<string, unknown>) => void
+  /** Live update while dragging — no undo entry; finish with commitPreview */
+  previewElementProps: (id: string, props: Record<string, unknown>) => void
+  /** Records everything changed since `before` as a single undo step */
+  commitPreview: (before: ElementRecord[]) => void
   updateElementPlacement: (id: string, placement: Partial<ElementPlacement>) => void
   deleteSelected: () => void
   deleteElements: (ids: string[]) => void
@@ -406,6 +410,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   updateElementProps: (id, props) => {
     get().updateElement(id, { props })
+  },
+
+  previewElementProps: (id, props) => {
+    const next = get().elements.map((el) =>
+      el.id === id ? { ...el, props: { ...el.props, ...props }, meta: touchMeta(el.meta) } : el,
+    )
+    get().setElements(next, false)
+  },
+
+  commitPreview: (before) => {
+    historyManager.push({
+      type: 'setElements',
+      before,
+      after: structuredClone(get().elements),
+    })
   },
 
   updateElementPlacement: (id, placement) => {
