@@ -61,3 +61,31 @@ export const steelRateField = (defaultHint: number) => ({
   max: 250,
   step: 5,
 })
+
+/** Clearance between a precast column and the cálice walls, each side (m) */
+export const CALICE_GAP = 0.05
+/** How close a column must be to a footing to count as sitting on it (m) */
+export const LINK_TOLERANCE = 0.4
+
+/** The footing connected to a column, if any (footing.props.columnId). */
+export function linkedFooting(columnId: string, elements: ElementRecord[]): ElementRecord | undefined {
+  return elements.find((e) => e.type === 'footing' && e.props.columnId === columnId)
+}
+
+/** The column a footing is connected to, if it still exists. */
+export function linkedColumn(footing: ElementRecord, elements: ElementRecord[]): ElementRecord | undefined {
+  const id = footing.props.columnId as string | undefined
+  return id ? elements.find((e) => e.id === id && e.type === 'column') : undefined
+}
+
+/** A column's footprint along the world X and Z axes, honoring its 90° rotation. */
+export function columnFootprint(column: ElementRecord): [number, number] {
+  const b = Number(column.props.width ?? 0.15)
+  const h = Number(column.props.depth ?? 0.3)
+  return column.props.rotation === '90' ? [h, b] : [b, h]
+}
+
+/** How far below its level base a footing's top sits (the column's arranque length), m. */
+export function footingTopDepth(footing: ElementRecord): number {
+  return Math.max(0, Number(footing.props.depth ?? 1.5) - Number(footing.props.height ?? 0.4))
+}

@@ -20,6 +20,8 @@ export interface PropertyField {
   max?: number
   step?: number
   options?: { value: string; label: string }[]
+  /** Show the field only when this returns true (e.g. cálice sizes only with cálice on) */
+  showIf?: (element: ElementRecord) => boolean
 }
 
 export interface QuantifyContext {

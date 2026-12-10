@@ -165,7 +165,7 @@ const escavacaoFundacoes: BudgetRule = {
   pkg: 'estrutural',
   apply: (ctx) =>
     ofType(ctx, 'footing').flatMap((el) => {
-      const m = footingMeasures(el)
+      const m = footingMeasures(el, ctx.elements)
       return [
         ...line(
           ctx,
@@ -190,7 +190,7 @@ const botaFora: BudgetRule = {
   apply: (ctx) => {
     const footings = ofType(ctx, 'footing')
     const leftover = footings.reduce((a, el) => {
-      const m = footingMeasures(el)
+      const m = footingMeasures(el, ctx.elements)
       return a + Math.max(0, m.excavation - m.backfill)
     }, 0)
     const volume = leftover * SWELL
@@ -303,7 +303,9 @@ const columnsWithoutFooting: ModelCheck = (ctx) => {
     .filter((c) => isOnGround(c, ctx))
     .filter((c) => {
       const p = getColumnProps(c).position
-      return !footings.some((ft) => distance2(ft.props.position as Vec2, p) < SUPPORT_TOLERANCE)
+      return !footings.some(
+        (ft) => ft.props.columnId === c.id || distance2(ft.props.position as Vec2, p) < SUPPORT_TOLERANCE,
+      )
     })
     .map((c) => ({
       id: `col-no-footing-${c.id}`,
@@ -317,7 +319,12 @@ const columnsWithoutFooting: ModelCheck = (ctx) => {
 const footingsWithoutColumn: ModelCheck = (ctx) => {
   const columns = ofType(ctx, 'column').filter((e) => isOnGround(e, ctx))
   return ofType(ctx, 'footing')
-    .filter((ft) => !columns.some((c) => distance2(getColumnProps(c).position, ft.props.position as Vec2) < SUPPORT_TOLERANCE))
+    .filter(
+      (ft) =>
+        !columns.some(
+          (c) => ft.props.columnId === c.id || distance2(getColumnProps(c).position, ft.props.position as Vec2) < SUPPORT_TOLERANCE,
+        ),
+    )
     .map((ft) => ({
       id: `footing-no-col-${ft.id}`,
       severity: 'info' as const,

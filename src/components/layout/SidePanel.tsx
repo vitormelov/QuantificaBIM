@@ -7,7 +7,7 @@ import { getFloorProps } from '@/modules/floor'
 import { getWallProps, openingGaps, openingRange, wallLength } from '@/geometry/wall'
 import { getCeilingProps } from '@/modules/ceiling'
 import { getOpeningProps, setOpeningGap } from '@/modules/door'
-import { footingMeasures } from '@/modules/structure/footing'
+import { columnCandidates, connectFooting, footingMeasures } from '@/modules/structure/footing'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
@@ -155,8 +155,11 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
         </div>
       )}
 
-      {schema.map((field) => {
-        const value = element.props[field.key]
+      {element.type === 'footing' && <FootingColumnLink footing={element} elements={elements} />}
+
+      {schema.filter((field) => !field.showIf || field.showIf(element)).map((field) => {
+        // Elements saved before a field existed fall back to the module default (not 0).
+        const value = element.props[field.key] ?? mod?.defaultProps[field.key]
         return (
           <div key={field.key}>
             <Label>
@@ -238,6 +241,42 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       >
         Apagar {mod?.label.toLowerCase() ?? 'elemento'}
       </button>
+    </div>
+  )
+}
+
+/** Connects the footing to a column of the same level (nearest first). */
+function FootingColumnLink({ footing, elements }: { footing: ElementRecord; elements: ElementRecord[] }) {
+  const candidates = columnCandidates(footing, elements)
+  const current = String(footing.props.columnId ?? '')
+  const linked = candidates.find((c) => c.column.id === current)
+  // Columns already holding another footing can't take a second one.
+  const taken = new Set(
+    elements.filter((e) => e.type === 'footing' && e.id !== footing.id && e.props.columnId).map((e) => e.props.columnId as string),
+  )
+
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+      <Label>Pilar conectado</Label>
+      <select
+        className={inputClass}
+        value={linked ? current : ''}
+        onChange={(e) => connectFooting(footing, e.target.value || null)}
+      >
+        <option value="">Nenhum</option>
+        {candidates.map(({ column, distance }) => (
+          <option key={column.id} value={column.id} disabled={taken.has(column.id)}>
+            {column.name} — a {formatNumber(distance)} m{taken.has(column.id) ? ' (já tem sapata)' : ''}
+          </option>
+        ))}
+      </select>
+      <p className="mt-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        {linked
+          ? `A sapata fica centrada sob o ${linked.column.name}, que desce até ela (arranque). Com cálice “pelo pilar”, a abertura acompanha a seção dele.`
+          : candidates.length === 0
+            ? 'Não há pilares neste pavimento ainda. Ao colocar um pilar sobre a sapata, eles se conectam sozinhos.'
+            : 'Escolha o pilar que esta sapata sustenta: ela é centralizada sob ele e o pilar ganha o arranque até a sapata.'}
+      </p>
     </div>
   )
 }
@@ -404,20 +443,33 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
     ]
   }
   if (element.type === 'footing') {
-    const m = footingMeasures(element)
+    const m = footingMeasures(element, elements)
+    const c = m.calice
     return [
       { label: 'B × L × h', value: `${formatNumber(m.width)} × ${formatNumber(m.length)} × ${formatNumber(m.height)} m` },
-      { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
-      { label: 'Forma', value: formatArea(m.form) },
-      { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+      { label: 'Concreto', value: `${formatNumber(m.concrete + (c?.concrete ?? 0), 3)} m³` },
+      { label: 'Forma', value: formatArea(m.form + (c?.form ?? 0)) },
+      { label: 'Aço CA-50', value: `${formatNumber(m.steel + (c?.steel ?? 0), 1)} kg` },
       { label: 'Escavação', value: `${formatNumber(m.excavation)} m³` },
+      ...(c
+        ? [
+            { label: 'Cálice: abertura', value: `${formatNumber(c.innerB)} × ${formatNumber(c.innerL)} m` },
+            { label: 'Cálice: externo', value: `${formatNumber(c.outerB)} × ${formatNumber(c.outerL)} × ${formatNumber(c.height)} m` },
+          ]
+        : []),
     ]
   }
   if (element.type === 'column') {
-    const m = columnMeasures(element)
+    const m = columnMeasures(element, elements)
     return [
       { label: 'Seção', value: `${formatNumber(m.width)} × ${formatNumber(m.depth)} m` },
       { label: 'Altura', value: formatLength(m.height) },
+      ...(m.arranque > 0
+        ? [
+            { label: `Arranque até ${m.footing?.name ?? 'a sapata'}`, value: formatLength(m.arranque) },
+            { label: 'Comprimento total', value: formatLength(m.totalHeight) },
+          ]
+        : []),
       { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
       { label: 'Forma', value: formatArea(m.form) },
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
