@@ -66,6 +66,8 @@ export interface BudgetSettings {
   bdi: number
   /** Per-project unit price overrides, keyed by catalog code */
   priceOverrides: Record<string, number>
+  /** Budget rules the user switched off (e.g. no tapume for this job) */
+  disabledRules: string[]
 }
 
 export interface ProjectDocument {
@@ -81,7 +83,7 @@ export interface Project {
 }
 
 /** Modeling packages ("disciplinas"); the budget has its own view */
-export type PackageId = 'arquitetura' | 'estrutural'
+export type PackageId = 'terreno' | 'arquitetura' | 'estrutural'
 export type WorkspaceId = PackageId | 'orcamento'
 
 export type InsumoType = 'material' | 'mao_de_obra' | 'equipamento'
@@ -130,6 +132,33 @@ export interface QuantityLineItem {
   primary?: boolean
   elementId?: string
   elementType?: string
+  /** Set when the line was deduced by a budget rule rather than drawn */
+  ruleId?: string
+  /** Why this service is in the budget, in plain words */
+  reason?: string
+}
+
+/** How a budget rule turned out for the current model (shown in the Assistente) */
+export interface RuleResult {
+  id: string
+  title: string
+  why: string
+  /** When the rule kicks in, for rules that don't apply yet */
+  trigger: string
+  pkg: PackageId
+  enabled: boolean
+  /** Number of budget lines it produced */
+  lines: number
+  total: number
+}
+
+/** Something in the model that looks incomplete or inconsistent */
+export interface ModelAlert {
+  id: string
+  severity: 'warn' | 'info'
+  text: string
+  elementId?: string
+  pkg?: PackageId
 }
 
 export interface QuantitySummary {
@@ -145,9 +174,11 @@ export interface QuantitySummary {
   /** directTotal + BDI */
   estimatedTotal: number
   lineItems: QuantityLineItem[]
+  rules: RuleResult[]
+  alerts: ModelAlert[]
 }
 
-export const DEFAULT_BUDGET: BudgetSettings = { bdi: 0, priceOverrides: {} }
+export const DEFAULT_BUDGET: BudgetSettings = { bdi: 0, priceOverrides: {}, disabledRules: [] }
 
 export const IDENTITY_TRANSFORM: Transform3D = {
   position: [0, 0, 0],

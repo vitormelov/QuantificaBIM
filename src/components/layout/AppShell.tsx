@@ -11,10 +11,35 @@ import { BudgetView } from '@/components/budget/BudgetView'
 import type { WorkspaceId } from '@/types'
 
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
+  { id: 'terreno', label: 'Terreno', dot: 'bg-lime-500' },
   { id: 'arquitetura', label: 'Arquitetura', dot: 'bg-sky-500' },
   { id: 'estrutural', label: 'Estrutural', dot: 'bg-slate-500' },
   { id: 'orcamento', label: 'Orçamento', dot: 'bg-emerald-500' },
 ]
+
+/** Open issues found by the assistant; one click shows them in the Orçamento workspace. */
+function AlertsChip() {
+  const alerts = useEditorStore((s) => s.summary.alerts)
+  const setActivePackage = useEditorStore((s) => s.setActivePackage)
+  const setBudgetTab = useEditorStore((s) => s.setBudgetTab)
+  if (alerts.length === 0) return null
+  const warn = alerts.some((a) => a.severity === 'warn')
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setActivePackage('orcamento')
+        setBudgetTab('assistente')
+      }}
+      title={alerts.map((a) => a.text).join('\n')}
+      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition hover:brightness-95 ${
+        warn ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-sky-200 bg-sky-50 text-sky-800'
+      }`}
+    >
+      {warn ? '⚠' : 'ℹ'} {alerts.length} pendência{alerts.length > 1 ? 's' : ''}
+    </button>
+  )
+}
 
 /** Package switcher: modeling disciplines plus the budget workspace. */
 function PackageTabs() {
@@ -94,7 +119,10 @@ export function AppShell() {
             ↷
           </button>
         </div>
-        <PackageTabs />
+        <div className="flex items-center gap-2">
+          <PackageTabs />
+          <AlertsChip />
+        </div>
         <div className={`flex shrink-0 items-center gap-3 ${inBudget ? 'invisible' : ''}`}>
           <span className="hidden font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight xl:inline">
             QuantificaBIM

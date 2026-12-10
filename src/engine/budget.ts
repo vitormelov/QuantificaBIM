@@ -42,6 +42,7 @@ export function groupBudget(lineItems: QuantityLineItem[]): BudgetGroup[] {
     if (existing) {
       existing.quantity += item.quantity
       existing.subtotal += item.subtotal
+      if (existing.reason !== item.reason) existing.reason = undefined
     } else {
       byCode.set(item.code, { ...item, elementId: undefined })
     }
@@ -63,9 +64,9 @@ export function groupBudget(lineItems: QuantityLineItem[]): BudgetGroup[] {
     .sort((a, b) => rank(a.category) - rank(b.category))
 }
 
-/** Package → category → composition, packages in fixed order (estrutural first). */
+/** Package → category → composition, in construction order (terreno, estrutural, arquitetura). */
 export function groupByPackage(lineItems: QuantityLineItem[]): PackageGroup[] {
-  const pkgs: PackageId[] = ['estrutural', 'arquitetura']
+  const pkgs: PackageId[] = ['terreno', 'estrutural', 'arquitetura']
   return pkgs
     .map((pkg) => {
       const categories = groupBudget(lineItems.filter((i) => packageOfCategory(i.category) === pkg))

@@ -16,6 +16,8 @@ const SNAP_TOOLS = new Set([
   'column.place',
   'beam.draw',
   'slab.draw',
+  'site.rect',
+  'site.draw',
 ])
 
 const hit = new THREE.Vector3()

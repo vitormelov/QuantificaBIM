@@ -1,7 +1,8 @@
 import { memo } from 'react'
 import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
-import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
+import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
+import { formatNumber } from '@/utils/format'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
@@ -48,16 +49,37 @@ export function getSlabProps(el: ElementRecord): SlabProps {
   }
 }
 
+/** Capa (top layer) of a ribbed slab, m */
+const RIBBED_TOPPING = 0.05
+/**
+ * Share of the volume below the capa that is concrete ribs: 61×61cm cubetas on a 70cm grid
+ * leave 1 − 0.61²/0.70² ≈ 24% for the ribs.
+ */
+const RIB_FRACTION = 0.24
+
+/** Typical total height when switching slab type, m */
+const DEFAULT_THICKNESS: Record<string, number> = { macica: 0.1, trelicada: 0.12, nervurada: 0.25 }
+
 export function slabMeasures(el: ElementRecord) {
   const s = getSlabProps(el)
   const area = polygonArea(s.vertices)
+  const perimeter = polygonPerimeter(s.vertices)
   const precast = s.kind === 'trelicada'
-  const concrete = precast ? area * TOPPING : area * s.thickness
+  const ribbed = s.kind === 'nervurada'
+  // Concrete per m² ("espessura média equivalente")
+  const concretePerM2 = precast
+    ? TOPPING
+    : ribbed
+      ? RIBBED_TOPPING + RIB_FRACTION * Math.max(0, s.thickness - RIBBED_TOPPING)
+      : s.thickness
+  const concrete = area * concretePerM2
   return {
     ...s,
     area,
-    perimeter: polygonPerimeter(s.vertices),
+    perimeter,
     precast,
+    ribbed,
+    concretePerM2,
     concrete,
     steel: precast ? area * PRECAST_STEEL : concrete * s.steelRate,
   }
@@ -115,21 +137,40 @@ export const slabModule: ElementModule = {
     const s = getSlabProps(el)
     return { vertices: s.vertices, thickness: s.thickness }
   },
+  // Shoring (suspended slabs) or soil preparation (slabs on the ground) come from the slab rules.
   quantify: (el, ctx) => {
     const m = slabMeasures(el)
-    const shoring = lineFromCatalog(ctx.catalog, CODES.shoring, m.area, 'laje', el.id, el.type)
+    const line = (code: string, qty: number, reason?: string) => {
+      const l = lineFromCatalog(ctx.catalog, code, qty, 'laje', el.id, el.type)
+      return reason ? because(l, reason) : l
+    }
     if (m.precast) {
       return compactLines([
-        lineFromCatalog(ctx.catalog, CODES.precastSlab, m.area, 'laje', el.id, el.type),
-        primaryLine(lineFromCatalog(ctx.catalog, CODES.concrete, m.concrete, 'laje', el.id, el.type)),
-        lineFromCatalog(ctx.catalog, CODES.steel, m.steel, 'laje', el.id, el.type),
-        shoring,
+        line(CODES.precastSlab, m.area),
+        primaryLine(line(CODES.concrete, m.concrete, 'capa de 4cm sobre as vigotas')),
+        line(CODES.steel, m.steel, 'armadura de distribuição e negativos'),
       ])
     }
-    return compactLines([
-      ...reinforcedConcreteLines(ctx, el, 'laje', m.concrete, { code: CODES.formSlab, area: m.area }, m.steelRate),
-      shoring,
-    ])
+    if (m.ribbed) {
+      const eq = formatNumber(m.concretePerM2 * 100, 1)
+      return compactLines([
+        line(CODES.ribbedForm, m.area, 'cubetas plásticas que moldam as nervuras'),
+        line(CODES.ribbedDeck, m.area, 'tablado onde as cubetas se apoiam'),
+        primaryLine(line(CODES.concrete, m.concrete, `nervuras + capa de 5cm ≈ ${eq}cm de espessura média`)),
+        line(CODES.steel, m.steel, 'armadura das nervuras'),
+        line(CODES.mesh, m.area, 'tela soldada na capa de concreto'),
+        line(CODES.formFrame, m.perimeter * m.thickness, 'forma de borda em todo o contorno da laje'),
+      ])
+    }
+    return compactLines(
+      reinforcedConcreteLines(ctx, el, 'laje', m.concrete, { code: CODES.formSlab, area: m.area }, m.steelRate),
+    )
+  },
+  adjustProps: (el, patch) => {
+    // Switching type: suggest a typical height so a nervurada doesn't keep a maciça's 10cm.
+    const kind = patch.kind as string | undefined
+    if (!kind || kind === el.props.kind || patch.thickness != null) return patch
+    return { ...patch, thickness: DEFAULT_THICKNESS[kind] ?? el.props.thickness }
   },
   propertiesSchema: [
     {
@@ -148,9 +189,10 @@ export const slabModule: ElementModule = {
       options: [
         { value: 'macica', label: 'Maciça (moldada no local)' },
         { value: 'trelicada', label: 'Pré-moldada treliçada + capa 4cm' },
+        { value: 'nervurada', label: 'Nervurada com cubetas + capa 5cm' },
       ],
     },
-    { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.08, max: 0.35, step: 0.01 },
+    { key: 'thickness', label: 'Espessura / altura total', type: 'number', unit: 'm', min: 0.08, max: 0.6, step: 0.01 },
     steelRateField(80),
     { key: 'color', label: 'Cor', type: 'color' },
   ],

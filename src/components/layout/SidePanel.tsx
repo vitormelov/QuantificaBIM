@@ -11,6 +11,7 @@ import { footingMeasures } from '@/modules/structure/footing'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
+import { siteMeasures } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
 import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
 import { CATEGORY_LABELS } from '@/data/costCatalog'
@@ -304,7 +305,12 @@ function QuickStart() {
   return (
     <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5 text-xs">
       <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
-      {pkg === 'estrutural' ? (
+      {pkg === 'terreno' ? (
+        <p>
+          <b>Terreno (2)</b>: dois cliques nos cantos do lote. O orçamento passa a incluir limpeza,
+          tapume, placa de obra e ligações provisórias — veja na aba Custo do terreno.
+        </p>
+      ) : pkg === 'estrutural' ? (
         <p>
           <b>Pilar (3)</b> encaixa nos cantos das paredes; <b>Viga (4)</b> liga os pilares em
           sequência; <b>Laje (5)</b> se desenha pelos cantos; <b>Sapata (2)</b> vai sob os
@@ -391,11 +397,22 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
     ]
   }
+  if (element.type === 'site') {
+    const m = siteMeasures(element)
+    return [
+      { label: 'Área do terreno', value: formatArea(m.area) },
+      { label: 'Perímetro (divisas)', value: formatLength(m.perimeter) },
+      { label: 'Tapume', value: `${formatLength(m.tapumeLength)} × ${formatNumber(m.tapumeHeight)} m` },
+    ]
+  }
   if (element.type === 'slab') {
     const m = slabMeasures(element)
     return [
       { label: 'Área', value: formatArea(m.area) },
       { label: 'Perímetro', value: formatLength(m.perimeter) },
+      ...(m.ribbed
+        ? [{ label: 'Espessura média equivalente', value: `${formatNumber(m.concretePerM2 * 100, 1)} cm` }]
+        : []),
       { label: m.precast ? 'Concreto (capa)' : 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
       { label: 'Aço', value: `${formatNumber(m.steel, 1)} kg` },
     ]

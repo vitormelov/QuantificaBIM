@@ -50,6 +50,19 @@ export function CompositionRow({
             {item.code}
           </p>
           <p className="mt-0.5 text-sm leading-snug">{item.description}</p>
+          {(item.reason || item.ruleId) && (
+            <p className="mt-1 flex items-start gap-1.5 text-xs leading-snug text-[var(--color-text-muted)]">
+              {item.ruleId && (
+                <span
+                  className="shrink-0 rounded bg-violet-50 px-1 py-px text-[10px] font-medium text-violet-700"
+                  title="Serviço incluído automaticamente a partir do modelo"
+                >
+                  deduzido
+                </span>
+              )}
+              {item.reason && <span>{item.reason}</span>}
+            </p>
+          )}
           <p className="mt-1 text-xs tabular-nums text-[var(--color-text-muted)]">
             {formatNumber(item.quantity)} {item.unit} × {formatCurrency(item.unitPrice)}/{item.unit}
           </p>

@@ -109,3 +109,25 @@ export function rectangleFromCorners(a: Vec2, b: Vec2): Vec2[] {
     [a[0], b[1]],
   ]
 }
+
+/** Ray-casting point-in-polygon test (points on the edge count as inside, within eps). */
+export function pointInPolygon(p: Vec2, vertices: Vec2[], eps = 0.01): boolean {
+  const n = vertices.length
+  if (n < 3) return false
+  for (let i = 0; i < n; i++) {
+    const a = vertices[i]
+    const b = vertices[(i + 1) % n]
+    const dx = b[0] - a[0]
+    const dz = b[1] - a[1]
+    const len2 = dx * dx + dz * dz || 1
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / len2))
+    if (Math.hypot(a[0] + t * dx - p[0], a[1] + t * dz - p[1]) < eps) return true
+  }
+  let inside = false
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [xi, zi] = vertices[i]
+    const [xj, zj] = vertices[j]
+    if (zi > p[1] !== zj > p[1] && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}

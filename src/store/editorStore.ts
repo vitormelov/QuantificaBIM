@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { historyManager } from '@/engine/history'
+import { registry } from '@/engine/registry'
 import { persistenceBridge } from '@/engine/persistence'
 import { quantifyAll } from '@/engine/quantify'
 import { getByHost } from '@/engine/quantify'
@@ -30,6 +31,7 @@ import {
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 export type CameraCommand = { type: 'top' | 'iso' | 'fit'; nonce: number }
+export type BudgetTab = 'assistente' | 'servicos' | 'insumos'
 export type NewElement = Omit<ElementRecord, 'id' | 'meta'> & { id?: string }
 
 interface EditorState {
@@ -95,6 +97,11 @@ interface EditorState {
   redo: () => void
   setBdi: (bdi: number) => void
   setPriceOverride: (code: string, price: number | null) => void
+  /** Switch a deduced service (budget rule) on or off for this project */
+  toggleRule: (ruleId: string) => void
+  /** Which tab the Orçamento workspace shows */
+  budgetTab: BudgetTab
+  setBudgetTab: (tab: BudgetTab) => void
   recomputeSummary: () => void
   configureAutosave: () => void
   touchAutosave: () => void
@@ -112,6 +119,8 @@ const emptySummary: QuantitySummary = {
   bdiValue: 0,
   estimatedTotal: 0,
   lineItems: [],
+  rules: [],
+  alerts: [],
 }
 
 let pricingCache: { budget: BudgetSettings; pricing: PricedCatalog } | null = null
@@ -124,8 +133,8 @@ export function pricingFor(budget: BudgetSettings): PricedCatalog {
   return pricingCache.pricing
 }
 
-function recompute(elements: ElementRecord[], budget: BudgetSettings): QuantitySummary {
-  return quantifyAll(elements, pricingFor(budget).items, budget.bdi)
+function recompute(elements: ElementRecord[], budget: BudgetSettings, levels: Level[]): QuantitySummary {
+  return quantifyAll(elements, pricingFor(budget).items, budget.bdi, levels, budget.disabledRules)
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | null = null
@@ -152,6 +161,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   cameraCommand: null,
   hiddenTypes: [],
   notice: null,
+  budgetTab: 'assistente',
+
+  setBudgetTab: (tab) => set({ budgetTab: tab }),
+
+  toggleRule: (ruleId) => {
+    const disabled = get().budget.disabledRules
+    const budget = {
+      ...get().budget,
+      disabledRules: disabled.includes(ruleId) ? disabled.filter((r) => r !== ruleId) : [...disabled, ruleId],
+    }
+    set({ budget, summary: recompute(get().elements, budget, get().levels) })
+    get().touchAutosave()
+  },
 
   setUser: (user) => set({ user, authReady: true }),
 
@@ -165,12 +187,16 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const budget = {
       ...stored,
       priceOverrides: costCatalogService.sanitizeOverrides(stored.priceOverrides ?? {}),
+      disabledRules: stored.disabledRules ?? [],
     }
     set({
       project,
       elements: structuredClone(project.document.elements),
       levels: structuredClone(levels),
       budget,
+      // A new, empty project starts where the job starts: on the lot.
+      activePackage: project.document.elements.length === 0 ? 'terreno' : 'arquitetura',
+      budgetTab: 'assistente',
       activeLevelId: levels[0]?.id ?? null,
       selectedIds: [],
       draftVertices: [],
@@ -178,7 +204,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       measureDistance: null,
       snapCursor: null,
       activeToolId: 'select',
-      summary: recompute(project.document.elements, budget),
+      summary: recompute(project.document.elements, budget, levels),
       saveStatus: 'idle',
       cameraCommand: { type: 'fit', nonce: Date.now() },
     })
@@ -237,14 +263,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
 
   setLevels: (levels) => {
-    set({ levels })
+    set({ levels, summary: recompute(get().elements, get().budget, levels) })
     get().touchAutosave()
   },
 
   addPavement: () => {
     const next = addLevelAbove(get().levels)
     if (!next) return false
-    set({ levels: next, activeLevelId: next[next.length - 1].id })
+    set({
+      levels: next,
+      activeLevelId: next[next.length - 1].id,
+      summary: recompute(get().elements, get().budget, next),
+    })
     get().touchAutosave()
     return true
   },
@@ -270,7 +300,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       levels: nextLevels,
       elements: nextElements,
-      summary: recompute(nextElements, budget),
+      summary: recompute(nextElements, budget, nextLevels),
       activeLevelId: activeLevelId === top.id ? fallbackId : activeLevelId,
       selectedIds: [],
     })
@@ -294,7 +324,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         }
       }
     }
-    set({ levels })
+    set({ levels, summary: recompute(get().elements, get().budget, levels) })
     get().touchAutosave()
   },
 
@@ -349,7 +379,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         after: structuredClone(elements),
       })
     }
-    set({ elements, summary: recompute(elements, get().budget) })
+    set({ elements, summary: recompute(elements, get().budget, get().levels) })
     get().touchAutosave()
   },
 
@@ -409,7 +439,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   updateElementProps: (id, props) => {
-    get().updateElement(id, { props })
+    const el = get().elements.find((e) => e.id === id)
+    const mod = el ? registry.get(el.type) : undefined
+    get().updateElement(id, { props: el && mod?.adjustProps ? mod.adjustProps(el, props) : props })
   },
 
   previewElementProps: (id, props) => {
@@ -462,20 +494,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   undo: () => {
     const result = historyManager.undo()
     if (!result) return
-    set({ elements: result, summary: recompute(result, get().budget), selectedIds: [] })
+    set({ elements: result, summary: recompute(result, get().budget, get().levels), selectedIds: [] })
     get().touchAutosave()
   },
 
   redo: () => {
     const result = historyManager.redo()
     if (!result) return
-    set({ elements: result, summary: recompute(result, get().budget), selectedIds: [] })
+    set({ elements: result, summary: recompute(result, get().budget, get().levels), selectedIds: [] })
     get().touchAutosave()
   },
 
   setBdi: (bdi) => {
     const budget = { ...get().budget, bdi: Math.max(0, Math.min(100, bdi)) }
-    set({ budget, summary: recompute(get().elements, budget) })
+    set({ budget, summary: recompute(get().elements, budget, get().levels) })
     get().touchAutosave()
   },
 
@@ -488,11 +520,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       priceOverrides[code] = price
     }
     const budget = { ...get().budget, priceOverrides }
-    set({ budget, summary: recompute(get().elements, budget) })
+    set({ budget, summary: recompute(get().elements, budget, get().levels) })
     get().touchAutosave()
   },
 
-  recomputeSummary: () => set({ summary: recompute(get().elements, get().budget) }),
+  recomputeSummary: () => set({ summary: recompute(get().elements, get().budget, get().levels) }),
 
   configureAutosave: () => {
     persistenceBridge.configure(
@@ -558,7 +590,7 @@ export function getSnapCandidates(state: EditorState): SnapCandidate[] {
         out.push({ point: start, heights }, { point: end, heights })
         out.push({ point: start, segmentTo: end, heights })
       }
-    } else if (el.type === 'floor') {
+    } else if (el.type === 'floor' || el.type === 'site') {
       const heights = [y, y + Number(el.props.thickness ?? 0.1)]
       for (const point of (el.props.vertices as Vec2[]) ?? []) out.push({ point, heights })
     } else if (el.type === 'beam') {

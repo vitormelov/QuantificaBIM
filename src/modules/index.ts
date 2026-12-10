@@ -7,6 +7,8 @@ import { footingModule } from '@/modules/structure/footing'
 import { columnModule } from '@/modules/structure/column'
 import { beamModule } from '@/modules/structure/beam'
 import { slabModule } from '@/modules/structure/slab'
+import { siteModule } from '@/modules/site'
+import { registerBudgetRules } from '@/modules/rules'
 import type { ToolDefinition } from '@/engine/types'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { segmentCoveredByWall } from '@/geometry/wall'
@@ -129,6 +131,8 @@ export function registerAllModules() {
   registry.register(columnModule)
   registry.register(beamModule)
   registry.register(slabModule)
+  registry.register(siteModule)
+  registerBudgetRules()
   for (const tool of builtinTools) {
     registry.registerTool(tool)
   }

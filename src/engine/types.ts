@@ -4,6 +4,8 @@ import type {
   PackageId,
   ElementPlacement,
   ElementRecord,
+  Level,
+  ModelAlert,
   QuantityLineItem,
   Vec2,
   Vec3,
@@ -23,9 +25,30 @@ export interface PropertyField {
 export interface QuantifyContext {
   elements: ElementRecord[]
   catalog: CostItem[]
+  levels: Level[]
   getRelated: (elementId: string) => ElementRecord[]
   getByHost: (hostId: string) => ElementRecord[]
 }
+
+/**
+ * A budget rule: looks at the whole model and adds the services the drawn elements
+ * imply (excavation for footings, shoring for suspended slabs, tapume for the lot…).
+ * Every line it returns should carry a `reason`.
+ */
+export interface BudgetRule {
+  id: string
+  /** Short name, e.g. "Tapume" */
+  title: string
+  /** Why the service is needed, in plain words */
+  why: string
+  /** What makes the rule kick in, e.g. "Delimite o terreno" */
+  trigger: string
+  pkg: PackageId
+  apply: (ctx: QuantifyContext) => QuantityLineItem[]
+}
+
+/** Finds incomplete or inconsistent parts of the model (pilar sem sapata…). */
+export type ModelCheck = (ctx: QuantifyContext) => ModelAlert[]
 
 export interface ElementGeometry {
   vertices?: Vec2[]
@@ -93,6 +116,11 @@ export interface ElementModule {
   geometry: (element: ElementRecord) => ElementGeometry
   quantify: (element: ElementRecord, ctx: QuantifyContext) => QuantityLineItem[]
   propertiesSchema: PropertyField[]
+  /**
+   * Adjust a props edit before it is applied (e.g. switching a slab to nervurada
+   * also sets a sensible height). Returns the patch to apply.
+   */
+  adjustProps?: (element: ElementRecord, patch: Record<string, unknown>) => Record<string, unknown>
   tools?: ToolDefinition[]
   Render: ComponentType<ElementRenderProps>
 }

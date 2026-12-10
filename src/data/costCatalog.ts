@@ -13,6 +13,8 @@ export const INSUMOS: Insumo[] = [
   { code: 'MO.006', description: 'Gesseiro', unit: 'h', type: 'mao_de_obra', price: 27.0 },
   { code: 'MO.007', description: 'Ladrilhista', unit: 'h', type: 'mao_de_obra', price: 28.5 },
   { code: 'MO.008', description: 'Montador de esquadrias', unit: 'h', type: 'mao_de_obra', price: 29.0 },
+  { code: 'MO.009', description: 'Eletricista', unit: 'h', type: 'mao_de_obra', price: 29.0 },
+  { code: 'MO.010', description: 'Encanador', unit: 'h', type: 'mao_de_obra', price: 29.0 },
 
   // Materiais — argamassas e concreto
   { code: 'MA.001', description: 'Cimento Portland CP II-32', unit: 'kg', type: 'material', price: 0.85 },
@@ -56,11 +58,26 @@ export const INSUMOS: Insumo[] = [
   { code: 'MA.065', description: 'Desmoldante para formas', unit: 'l', type: 'material', price: 9.0 },
   { code: 'MA.066', description: 'Vigota treliçada TR8', unit: 'm', type: 'material', price: 9.5 },
   { code: 'MA.067', description: 'Lajota cerâmica para laje', unit: 'un', type: 'material', price: 2.8 },
+  { code: 'MA.068', description: 'Tela soldada Q-92 (CA-60)', unit: 'm²', type: 'material', price: 18.0 },
+  { code: 'MA.072', description: 'Lona plástica preta 150 micras', unit: 'm²', type: 'material', price: 1.5 },
+  // Esquadrias complementares
+  { code: 'MA.073', description: 'Peitoril de granito l=15cm', unit: 'm', type: 'material', price: 65.0 },
+  { code: 'MA.074', description: 'Verga pré-moldada de concreto 10x10cm', unit: 'm', type: 'material', price: 22.0 },
+  // Canteiro de obras
+  { code: 'MA.069', description: 'Chapa compensada resinada 12mm (tapume)', unit: 'm²', type: 'material', price: 38.0 },
+  { code: 'MA.075', description: 'Placa de obra em chapa galvanizada pintada', unit: 'm²', type: 'material', price: 160.0 },
+  { code: 'MA.076', description: 'Portão de tapume em compensado com ferragens', unit: 'un', type: 'material', price: 450.0 },
+  { code: 'MA.077', description: 'Padrão de entrada de energia provisório', unit: 'un', type: 'material', price: 1200.0 },
+  { code: 'MA.078', description: 'Cavalete e hidrômetro provisórios', unit: 'un', type: 'material', price: 650.0 },
 
   // Equipamentos
   { code: 'EQ.001', description: 'Betoneira 400 l', unit: 'h', type: 'equipamento', price: 3.5 },
   { code: 'EQ.002', description: 'Vibrador de imersão', unit: 'h', type: 'equipamento', price: 2.8 },
   { code: 'EQ.003', description: 'Escora metálica (locação)', unit: 'm²·mês', type: 'equipamento', price: 6.0 },
+  { code: 'EQ.004', description: 'Cubeta plástica 61x61cm para laje nervurada (locação)', unit: 'm²·mês', type: 'equipamento', price: 9.0 },
+  { code: 'EQ.005', description: 'Retroescavadeira com operador', unit: 'h', type: 'equipamento', price: 190.0 },
+  { code: 'EQ.006', description: 'Caminhão basculante 6 m³ com motorista', unit: 'h', type: 'equipamento', price: 160.0 },
+  { code: 'EQ.007', description: 'Compactador de solo tipo sapo', unit: 'h', type: 'equipamento', price: 9.0 },
 ]
 
 const c = (insumo: string, coef: number) => ({ insumo, coef })
@@ -301,15 +318,135 @@ export const COMPOSICOES: Composicao[] = [
     unit: 'm²',
     items: [c('MA.066', 2.4), c('MA.067', 7), c('MO.001', 0.35), c('MO.002', 0.5)],
   },
+  {
+    code: '05.006.001',
+    description: 'Fôrma de laje nervurada com cubetas plásticas (locação, montagem e desmontagem)',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('EQ.004', 1), c('MO.003', 0.35), c('MO.002', 0.25)],
+  },
+  {
+    code: '05.006.010',
+    description: 'Tela soldada Q-92 posicionada na capa da laje',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.068', 1.1), c('MO.004', 0.05), c('MO.002', 0.03)],
+  },
+  {
+    code: '05.006.020',
+    description: 'Tablado de compensado para apoio das cubetas',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.062', 0.25), c('MA.063', 1), c('MO.003', 0.4), c('MO.002', 0.2)],
+  },
+
+  // ——— Movimento de terra e base ———
+  {
+    code: '03.001.020',
+    description: 'Carga, transporte e descarte de material escavado (bota-fora, até 5 km)',
+    origin: ORIGIN,
+    unit: 'm³',
+    items: [c('EQ.006', 0.08), c('EQ.005', 0.03), c('MO.002', 0.2)],
+  },
+  {
+    code: '03.003.001',
+    description: 'Compactação de solo com compactador tipo sapo',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('EQ.007', 0.1), c('MO.002', 0.1)],
+  },
+  {
+    code: '03.003.010',
+    description: 'Lastro de brita e = 5cm',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.003', 0.055), c('MO.002', 0.15)],
+  },
+  {
+    code: '03.003.020',
+    description: 'Lona plástica sob laje de piso',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.072', 1.15), c('MO.002', 0.02)],
+  },
+
+  // ——— Complementos de alvenaria e esquadrias ———
+  {
+    code: '04.040.001',
+    description: 'Verga/contraverga pré-moldada de concreto 10x10cm, assentada',
+    origin: ORIGIN,
+    unit: 'm',
+    items: [c('MA.074', 1), c('MA.001', 0.5), c('MA.002', 0.001), c('MO.001', 0.2), c('MO.002', 0.2)],
+  },
+  {
+    code: '07.020.001',
+    description: 'Peitoril em granito l=15cm, assentado',
+    origin: ORIGIN,
+    unit: 'm',
+    items: [c('MA.073', 1), c('MA.001', 1), c('MO.001', 0.3), c('MO.002', 0.15)],
+  },
+
+  // ——— Serviços preliminares (canteiro) ———
+  {
+    code: '01.001.001',
+    description: 'Limpeza mecanizada do terreno com remoção de vegetação',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('EQ.005', 0.004), c('MO.002', 0.02)],
+  },
+  {
+    code: '01.002.001',
+    description: 'Tapume em chapa compensada 12mm h=2,20m, inclusive estrutura de madeira',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.069', 1.05), c('MA.063', 1.2), c('MA.064', 0.1), c('MO.003', 0.5), c('MO.002', 0.5)],
+  },
+  {
+    code: '01.002.010',
+    description: 'Portão de tapume para acesso de pessoas e veículos',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.076', 1), c('MO.003', 4), c('MO.002', 4)],
+  },
+  {
+    code: '01.003.001',
+    description: 'Placa de obra em chapa galvanizada, instalada',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.075', 1), c('MA.063', 3), c('MO.001', 1), c('MO.002', 1)],
+  },
+  {
+    code: '01.004.001',
+    description: 'Ligação provisória de energia elétrica para a obra',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.077', 1), c('MO.009', 8)],
+  },
+  {
+    code: '01.004.010',
+    description: 'Ligação provisória de água para a obra',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.078', 1), c('MO.010', 6)],
+  },
+  {
+    code: '01.005.001',
+    description: 'Locação da obra com gabarito de madeira',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.063', 0.6), c('MA.064', 0.02), c('MO.003', 0.15), c('MO.002', 0.15)],
+  },
 ]
 
 export const PACKAGE_LABELS: Record<PackageId, string> = {
+  terreno: 'Terreno e canteiro',
   arquitetura: 'Arquitetura',
   estrutural: 'Estrutural',
 }
 
 /** Budget categories: label, package and display order */
 export const CATEGORIES: { id: string; label: string; pkg: PackageId }[] = [
+  { id: 'preliminares', label: 'Serviços preliminares', pkg: 'terreno' },
   { id: 'fundação', label: 'Fundações', pkg: 'estrutural' },
   { id: 'pilar', label: 'Pilares', pkg: 'estrutural' },
   { id: 'viga', label: 'Vigas', pkg: 'estrutural' },

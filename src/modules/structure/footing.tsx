@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
-import { compactLines, lineFromCatalog } from '@/engine/quantify'
+import { compactLines } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
@@ -95,13 +95,11 @@ export const footingModule: ElementModule = {
     return { height: f.height, thickness: f.width }
   },
   quantify: (el, ctx) => {
+    // Excavation, lean concrete, backfill and bota-fora are deduced by the foundation rule.
     const m = footingMeasures(el)
-    return compactLines([
-      lineFromCatalog(ctx.catalog, CODES.excavation, m.excavation, 'fundação', el.id, el.type),
-      lineFromCatalog(ctx.catalog, CODES.leanConcrete, m.leanArea, 'fundação', el.id, el.type),
-      ...reinforcedConcreteLines(ctx, el, 'fundação', m.concrete, { code: CODES.formFoundation, area: m.form }, m.steelRate),
-      lineFromCatalog(ctx.catalog, CODES.backfill, m.backfill, 'fundação', el.id, el.type),
-    ])
+    return compactLines(
+      reinforcedConcreteLines(ctx, el, 'fundação', m.concrete, { code: CODES.formFoundation, area: m.form }, m.steelRate),
+    )
   },
   propertiesSchema: [
     { key: 'width', label: 'Largura B (eixo X)', type: 'number', unit: 'm', min: 0.4, max: 5, step: 0.05 },

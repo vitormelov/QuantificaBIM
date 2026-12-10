@@ -1,7 +1,9 @@
-import type { ElementModule, ToolDefinition } from '@/engine/types'
+import type { BudgetRule, ElementModule, ModelCheck, ToolDefinition } from '@/engine/types'
 
 const modules = new Map<string, ElementModule>()
 const tools = new Map<string, ToolDefinition>()
+const rules = new Map<string, BudgetRule>()
+const checks: ModelCheck[] = []
 
 export const registry = {
   register(module: ElementModule) {
@@ -16,6 +18,14 @@ export const registry = {
 
   registerTool(tool: ToolDefinition) {
     tools.set(tool.id, tool)
+  },
+
+  registerRule(rule: BudgetRule) {
+    rules.set(rule.id, rule)
+  },
+
+  registerCheck(check: ModelCheck) {
+    checks.push(check)
   },
 
   get(type: string): ElementModule | undefined {
@@ -40,8 +50,18 @@ export const registry = {
     return Array.from(tools.values())
   },
 
+  rules(): BudgetRule[] {
+    return Array.from(rules.values())
+  },
+
+  checks(): ModelCheck[] {
+    return checks
+  },
+
   clear() {
     modules.clear()
     tools.clear()
+    rules.clear()
+    checks.length = 0
   },
 }

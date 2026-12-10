@@ -6,8 +6,8 @@ import type { Vec2 } from '@/types'
 
 const noRaycast = () => null
 const ACCENT = '#2563eb'
-const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw'])
-const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'wall.draw', 'beam.draw'])
+const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw'])
+const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'wall.draw', 'beam.draw'])
 
 function DimLabel({ at, text }: { at: [number, number, number]; text: string }) {
   return (
@@ -43,7 +43,7 @@ export function DraftPreview() {
         ? lastDraft
         : null
 
-  const roomCorner = activeToolId === 'room.draw' ? draftVertices[0] : undefined
+  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' ? draftVertices[0] : undefined
   const roomRect = roomCorner && snapCursor ? rectangleFromCorners(roomCorner, snapCursor) : null
 
   return (

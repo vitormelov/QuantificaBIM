@@ -31,7 +31,7 @@ function sceneBounds(elements: ElementRecord[], levels: Level[]) {
       add(el.props.end as Vec2, el.placement.levelId, h)
     } else if (el.type === 'column' || el.type === 'footing') {
       add(el.props.position as Vec2, el.placement.levelId, Number(el.props.height ?? 1))
-    } else if (el.type === 'floor' || el.type === 'ceiling' || el.type === 'slab') {
+    } else if (el.type === 'floor' || el.type === 'ceiling' || el.type === 'slab' || el.type === 'site') {
       for (const v of (el.props.vertices as Vec2[]) ?? []) add(v, el.placement.levelId, 0.1)
     }
   }

@@ -12,6 +12,7 @@ import { pricingFor, useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatLength, formatNumber } from '@/utils/format'
 import { NumberField } from '@/components/ui/fields'
 import { BudgetReport } from '@/components/layout/BudgetReport'
+import { AssistantPanel } from '@/components/budget/AssistantPanel'
 import {
   CompositionRow,
   costByType,
@@ -20,8 +21,6 @@ import {
 } from '@/components/budget/CompositionRow'
 import { INSUMO_TYPE_LABELS } from '@/data/costCatalog'
 import type { InsumoType, PackageId, QuantityLineItem } from '@/types'
-
-type View = 'servicos' | 'insumos'
 
 const sumCode = (lines: QuantityLineItem[], test: (code: string) => boolean) =>
   lines.filter((l) => test(l.code)).reduce((a, l) => a + l.quantity, 0)
@@ -34,7 +33,8 @@ export function BudgetView() {
   const setBdi = useEditorStore((s) => s.setBdi)
   const setActivePackage = useEditorStore((s) => s.setActivePackage)
   const catalog = useEditorStore((s) => pricingFor(s.budget))
-  const [view, setView] = useState<View>('servicos')
+  const view = useEditorStore((s) => s.budgetTab)
+  const setView = useEditorStore((s) => s.setBudgetTab)
   const [reportOpen, setReportOpen] = useState(false)
 
   const packages = useMemo(() => groupByPackage(summary.lineItems), [summary.lineItems])
@@ -43,10 +43,16 @@ export function BudgetView() {
   const lines = summary.lineItems
   const name = project?.meta.name ?? 'projeto'
 
+  const siteStats = [
+    { label: 'Terreno', value: formatArea(sumCode(lines, (c) => c === '01.001.001')) },
+    { label: 'Tapume', value: formatArea(sumCode(lines, (c) => c === '01.002.001')) },
+    { label: 'Locação da obra', value: formatArea(sumCode(lines, (c) => c === '01.005.001')) },
+  ]
   const structuralStats = [
     { label: 'Concreto', value: `${formatNumber(sumCode(lines, (c) => c === '05.001.001'))} m³` },
     { label: 'Aço', value: `${formatNumber(sumCode(lines, (c) => c === '05.003.001'), 0)} kg` },
     { label: 'Formas', value: formatArea(sumCode(lines, (c) => c.startsWith('05.002.'))) },
+    { label: 'Escavação', value: `${formatNumber(sumCode(lines, (c) => c === '03.001.001'))} m³` },
   ]
   const archStats = [
     { label: 'Pisos', value: formatArea(summary.floorsArea) },
@@ -61,15 +67,16 @@ export function BudgetView() {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
         <p className="text-lg font-semibold">O orçamento ainda está vazio</p>
         <p className="max-w-md text-sm text-[var(--color-text-muted)]">
-          Modele a obra nos pacotes Arquitetura e Estrutural — cada elemento desenhado entra aqui
-          com suas composições e insumos.
+          Comece delimitando o terreno e depois modele a obra. Cada elemento entra aqui com suas
+          composições e insumos — e o assistente inclui sozinho o que ele exige (tapume,
+          escavação, escoras…).
         </p>
         <button
           type="button"
-          onClick={() => setActivePackage('arquitetura')}
+          onClick={() => setActivePackage('terreno')}
           className="mt-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
         >
-          Ir para Arquitetura
+          Delimitar o terreno
         </button>
       </div>
     )
@@ -110,7 +117,14 @@ export function BudgetView() {
           </div>
         </header>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <PackageCard
+            title="Terreno e canteiro"
+            value={byPkg('terreno')}
+            total={summary.directTotal}
+            stats={siteStats}
+            onOpen={() => setActivePackage('terreno')}
+          />
           <PackageCard
             title="Estrutural"
             value={byPkg('estrutural')}
@@ -162,6 +176,7 @@ export function BudgetView() {
         <div className="flex gap-1 border-b border-[var(--color-border)]">
           {(
             [
+              ['assistente', `Assistente${summary.alerts.length ? ` · ${summary.alerts.length} pendência(s)` : ''}`],
               ['servicos', 'Serviços (composições)'],
               ['insumos', 'Insumos'],
             ] as const
@@ -181,7 +196,13 @@ export function BudgetView() {
           ))}
         </div>
 
-        {view === 'servicos' ? <ServicesList packages={packages} /> : <InsumosTable lines={lines} />}
+        {view === 'assistente' ? (
+          <AssistantPanel />
+        ) : view === 'servicos' ? (
+          <ServicesList packages={packages} />
+        ) : (
+          <InsumosTable lines={lines} />
+        )}
       </div>
       {reportOpen && <BudgetReport onClose={() => setReportOpen(false)} />}
     </div>

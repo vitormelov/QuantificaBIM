@@ -8,6 +8,13 @@ export interface ToolEntry {
 
 /** Toolbar per package; the number key shortcut is the 1-based position. */
 export const TOOLS_BY_PACKAGE: Record<PackageId, ToolEntry[]> = {
+  terreno: [
+    { id: 'select', label: 'Selecionar', icon: 'select' },
+    { id: 'site.rect', label: 'Terreno', icon: 'site' },
+    { id: 'site.draw', label: 'Irregular', icon: 'site-poly' },
+    { id: 'measure', label: 'Medir', icon: 'measure' },
+    { id: 'delete', label: 'Apagar', icon: 'delete' },
+  ],
   arquitetura: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'room.draw', label: 'Cômodo', icon: 'room' },

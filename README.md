@@ -56,13 +56,34 @@ O topo do editor alterna entre três áreas de trabalho:
 
 | Pacote | O que tem |
 |--------|-----------|
+| **Terreno** | Contorno do lote (retangular ou irregular), altura do tapume, portões |
 | **Arquitetura** | Cômodo, piso, parede, forro, porta, janela |
-| **Estrutural** | Sapata, pilar, viga, laje (maciça ou treliçada) |
+| **Estrutural** | Sapata, pilar, viga, laje (maciça, treliçada ou nervurada; de piso ou de teto) |
 | **Orçamento** | Orçamento geral: totais por pacote, serviços → insumos, curva ABC, BDI, relatório/CSV |
 
 No pacote de modelagem ativo, os elementos do outro pacote aparecem translúcidos (referência) e não recebem clique. Cada elemento declara seu pacote (`package` no `ElementModule`).
 
 O painel lateral tem duas abas: **Características** (dimensões, material, pavimento) e **Custo** (composições do elemento; cada uma abre nos insumos com coeficiente, quantidade e preço).
+
+## Assistente de orçamento
+
+Além do que cada elemento **é** (concreto, forma e aço do pilar; cerâmica do piso…), o programa
+deduz o que o modelo **exige** — regras em `src/modules/rules.ts`, cada uma com o motivo:
+
+| Você desenha | O assistente inclui |
+|---|---|
+| Terreno | Limpeza, tapume + portão, placa de obra, água e energia provisórias |
+| Construção no térreo | Locação da obra (gabarito) |
+| Sapatas | Escavação com folga, lastro, reaterro e bota-fora (empolamento 30%) |
+| Laje suspensa | Escoramento |
+| Laje de piso no térreo | Compactação, lastro de brita e lona (sem escoras) |
+| Laje nervurada | Cubetas, tablado, tela soldada, forma de borda, concreto pela espessura média |
+| Portas / janelas | Vergas, contravergas e peitoris |
+
+No pacote **Orçamento → Assistente** cada dedução mostra motivo e valor e pode ser desligada para o
+projeto. O assistente também aponta **pendências** (pilar sem sapata, laje sem apoio, construção fora
+do terreno…); clicar leva ao elemento. Para criar uma regra nova, escreva um `BudgetRule` e
+adicione-o à lista `RULES`.
 
 ## Uso rápido
 

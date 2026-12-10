@@ -27,6 +27,8 @@ const DRAW_TOOLS = new Set([
   'column.place',
   'beam.draw',
   'slab.draw',
+  'site.rect',
+  'site.draw',
 ])
 /** Tools that act on the clicked element */
 const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete'])
@@ -283,6 +285,14 @@ function ViewportHints() {
       case 'slab.draw':
         return draftVertices.length === 0
           ? 'Clique nos cantos da laje. Feche no primeiro ponto.'
+          : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+      case 'site.rect':
+        return draftVertices.length === 0
+          ? 'Clique no primeiro canto do terreno'
+          : 'Clique no canto oposto do terreno · Esc cancela'
+      case 'site.draw':
+        return draftVertices.length === 0
+          ? 'Clique nos cantos do terreno. Feche no primeiro ponto.'
           : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
       case 'measure':
         return measureDistance != null
