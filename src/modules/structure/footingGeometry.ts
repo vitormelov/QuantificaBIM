@@ -12,6 +12,8 @@ export type FootingShape = 'retangular' | 'triangular'
 export const PILE_EDGE = 0.15
 /** Typical pile spacing, in diameters */
 export const PILE_SPACING = 3
+/** Most piles one block can hold */
+export const MAX_PILES = 50
 
 /** Cuts every corner of a polygon by `c` along both adjacent edges. */
 export function chamferPolygon(poly: Vec2[], c: number): Vec2[] {
@@ -83,7 +85,7 @@ export function shapeStats(poly: Vec2[]) {
 /** Standard pile layout for a count, spacing = 3 diameters, centered on the footing. */
 export function defaultPileLayout(count: number, diameter: number, shape: FootingShape, rotation = 0): Vec2[] {
   const s = PILE_SPACING * diameter
-  const n = Math.max(1, Math.min(9, Math.round(count)))
+  const n = Math.max(1, Math.min(MAX_PILES, Math.round(count)))
   let pts: Vec2[]
   if (n === 1) pts = [[0, 0]]
   else if (n === 2) pts = [[-s / 2, 0], [s / 2, 0]]
@@ -97,17 +99,34 @@ export function defaultPileLayout(count: number, diameter: number, shape: Footin
       ],
       rotation,
     )
+  } else if (shape === 'triangular') {
+    // Rows of 1, 2, 3… from the apex (−Y), so the piles fill a triangle; last row centered.
+    pts = []
+    const dz = (s * Math.sqrt(3)) / 2
+    for (let row = 0, placed = 0; placed < n; row++) {
+      const inRow = Math.min(row + 1, n - placed)
+      for (let k = 0; k < inRow; k++) pts.push([(k - (inRow - 1) / 2) * s, row * dz])
+      placed += inRow
+    }
+    // Center on the centroid of the pile group.
+    const cz = pts.reduce((a, p) => a + p[1], 0) / pts.length
+    pts = rotate(
+      pts.map(([x, z]) => [x, z - cz] as Vec2),
+      rotation,
+    )
   } else if (n === 3) pts = [[-s, 0], [0, 0], [s, 0]]
   else if (n === 4) pts = [[-s / 2, -s / 2], [s / 2, -s / 2], [s / 2, s / 2], [-s / 2, s / 2]]
   else if (n === 5) pts = [[-s / 2, -s / 2], [s / 2, -s / 2], [s / 2, s / 2], [-s / 2, s / 2], [0, 0]]
   else {
-    // 6–9: rows of 3
+    // 6+: near-square grid; a shorter last row is centered.
     pts = []
-    const rows = Math.ceil(n / 3)
+    const cols = Math.ceil(Math.sqrt(n))
+    const rows = Math.ceil(n / cols)
     for (let i = 0; i < n; i++) {
-      const row = Math.floor(i / 3)
-      const col = i % 3
-      pts.push([(col - 1) * s, (row - (rows - 1) / 2) * s])
+      const row = Math.floor(i / cols)
+      const inRow = row === rows - 1 ? n - row * cols : cols
+      const col = i % cols
+      pts.push([(col - (inRow - 1) / 2) * s, (row - (rows - 1) / 2) * s])
     }
   }
   return pts.map(([x, z]) => [round3(x), round3(z)])
@@ -118,7 +137,7 @@ export function fitBlockToPiles(piles: Vec2[], diameter: number, shape: FootingS
   const e = diameter / 2 + PILE_EDGE
   if (shape === 'triangular') {
     // Grow an equilateral-ish triangle until every pile is `e` inside it.
-    for (let side = 0.6; side < 12; side += 0.05) {
+    for (let side = 0.6; side < 40; side += 0.05) {
       const tri = footprintPolygon('triangular', side, (side * Math.sqrt(3)) / 2, 0, rotation)
       if (piles.every((p) => insideBy(p, tri, e))) {
         return { width: round2(side), length: round2((side * Math.sqrt(3)) / 2) }

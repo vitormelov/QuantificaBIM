@@ -8,7 +8,7 @@ import { getWallProps, openingGaps, openingRange, wallLength } from '@/geometry/
 import { getCeilingProps } from '@/modules/ceiling'
 import { getOpeningProps, setOpeningGap } from '@/modules/door'
 import { columnCandidates, connectFooting, footingMeasures, getFootingProps } from '@/modules/structure/footing'
-import { defaultPileLayout, fitBlockToPiles, insideBy, footprintPolygon } from '@/modules/structure/footingGeometry'
+import { defaultPileLayout, fitBlockToPiles, insideBy, footprintPolygon, MAX_PILES } from '@/modules/structure/footingGeometry'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
@@ -279,7 +279,7 @@ function FootingPiles({ footing }: { footing: ElementRecord }) {
           <NumberField
             value={piles.length}
             min={1}
-            max={9}
+            max={MAX_PILES}
             step={1}
             ariaLabel="Quantidade de estacas"
             className="w-12 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:border-[var(--color-accent)]"
