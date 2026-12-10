@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
+import { Line, Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -55,16 +55,40 @@ export function footingMeasures(el: ElementRecord) {
 function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const f = getFootingProps(element)
+  const [x, z] = f.position
+  const hw = f.width / 2
+  const hl = f.length / 2
+  const groundY = baseY + 0.012
   return (
-    <mesh
-      position={[f.position[0], baseY - f.depth + f.height / 2, f.position[1]]}
-      onClick={elementClick(element.id, onSelect, ghost)}
-      userData={{ elementId: element.id }}
-    >
-      <boxGeometry args={[f.width, f.height, f.length]} />
-      <meshStandardMaterial key={materialKey(ghost)} color={f.color} roughness={0.9} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
-    </mesh>
+    <group>
+      <mesh
+        position={[x, baseY - f.depth + f.height / 2, z]}
+        onClick={elementClick(element.id, onSelect, ghost)}
+        userData={{ elementId: element.id }}
+      >
+        <boxGeometry args={[f.width, f.height, f.length]} />
+        <meshStandardMaterial key={materialKey(ghost)} color={f.color} roughness={0.9} {...ghostMaterial(ghost)} />
+        {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+      </mesh>
+      {/* The footing is buried: mark its footprint on the ground so you know where to click. */}
+      {!ghost && (
+        <Line
+          points={[
+            [x - hw, groundY, z - hl],
+            [x + hw, groundY, z - hl],
+            [x + hw, groundY, z + hl],
+            [x - hw, groundY, z + hl],
+            [x - hw, groundY, z - hl],
+          ]}
+          color={selected ? SELECTION_COLOR : '#64748b'}
+          lineWidth={selected ? 2.5 : 1.5}
+          dashed={!selected}
+          dashSize={0.12}
+          gapSize={0.08}
+          raycast={() => null}
+        />
+      )}
+    </group>
   )
 }
 

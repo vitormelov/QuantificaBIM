@@ -15,7 +15,7 @@ import { screenProjector } from '@/components/viewport/screen'
 import { justDragged } from '@/modules/shared'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
-import type { Vec2, Vec3 } from '@/types'
+import type { ElementRecord, Vec2, Vec3 } from '@/types'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -96,6 +96,35 @@ function runTool(point: Vec3, nativeEvent: MouseEvent, three: RootState, element
   })
 }
 
+function elementIdOf(object: THREE.Object3D | null): string | undefined {
+  for (let o = object; o; o = o.parent) {
+    const id = o.userData?.elementId as string | undefined
+    if (id) return id
+  }
+  return undefined
+}
+
+/** Same rule the renderer uses: other packages and higher levels are context only. */
+function isEditable(el: ElementRecord, store: ReturnType<typeof useEditorStore.getState>): boolean {
+  const activeY =
+    (store.levels.find((l) => l.id === store.activeLevelId) ?? store.levels[0])?.elevation ?? 0
+  const elementY = store.levels.find((l) => l.id === el.placement.levelId)?.elevation ?? 0
+  if (elementY > activeY + 1e-3) return false
+  const pkg = registry.get(el.type)?.package
+  return store.activePackage === 'orcamento' || pkg === store.activePackage
+}
+
+/** True if the click ray also hits an editable element farther than the ground plane. */
+function hasEditableHitBeyond(e: ThreeEvent<MouseEvent>): boolean {
+  const store = useEditorStore.getState()
+  return e.intersections.some((hit) => {
+    if (hit.object === e.eventObject) return false
+    const id = elementIdOf(hit.object)
+    const el = id ? store.elements.find((x) => x.id === id) : undefined
+    return el ? isEditable(el, store) : false
+  })
+}
+
 function SceneContent() {
   const elements = useEditorStore((s) => s.elements)
   const selectedIds = useEditorStore((s) => s.selectedIds)
@@ -108,11 +137,20 @@ function SceneContent() {
   const getThree = useThree((s) => s.get)
 
   const onGroundClick = useCallback((e: ThreeEvent<MouseEvent>) => {
+    const store = useEditorStore.getState()
+    // Elements below the drawing plane (sapatas, enterradas) would never get the click:
+    // when selecting or deleting, let it pass through to them.
+    if (
+      (store.activeToolId === 'select' || store.activeToolId === 'delete') &&
+      e.nativeEvent.button === 0 &&
+      hasEditableHitBeyond(e)
+    ) {
+      return
+    }
     e.stopPropagation()
     if (e.nativeEvent.button !== 0 || e.nativeEvent.shiftKey) return
     if (justDragged()) return
     if (!claimDispatch()) return
-    const store = useEditorStore.getState()
     if (store.activeToolId === 'select') {
       if (!e.nativeEvent.ctrlKey && !e.nativeEvent.metaKey) store.selectOne(null)
       return
