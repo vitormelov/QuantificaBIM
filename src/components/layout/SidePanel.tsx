@@ -11,7 +11,7 @@ import { footingMeasures } from '@/modules/structure/footing'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
-import { siteMeasures } from '@/modules/site'
+import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
 import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
 import { CATEGORY_LABELS } from '@/data/costCatalog'
@@ -200,6 +200,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       })}
 
       {isHosted && <OpeningPosition element={element} elements={elements} />}
+      {element.type === 'site' && <TapumeSides site={element} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -237,6 +238,41 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       >
         Apagar {mod?.label.toLowerCase() ?? 'elemento'}
       </button>
+    </div>
+  )
+}
+
+/** Which sides of the lot get tapume — same switch as clicking the side in 3D. */
+function TapumeSides({ site }: { site: ElementRecord }) {
+  const tapumeRuleOff = useEditorStore((s) => s.budget.disabledRules.includes('tapume'))
+  const sides = siteSides(site)
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Tapume por lado</p>
+      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        {tapumeRuleOff
+          ? 'O tapume está desligado para todo o projeto (Orçamento → Assistente).'
+          : 'Desmarque os lados que não precisam de tapume (ex.: muro do vizinho). Também dá para clicar no tapume, no 3D, com a ferramenta Selecionar.'}
+      </p>
+      <ul className="flex flex-col gap-1">
+        {sides.map((side) => (
+          <li key={side.index}>
+            <label className="flex cursor-pointer items-center justify-between gap-2 rounded px-1 py-0.5 text-sm hover:bg-[var(--color-bg)]">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={side.on}
+                  disabled={tapumeRuleOff}
+                  onChange={() => toggleTapumeSide(site, side.index)}
+                  className="h-4 w-4 accent-[var(--color-accent)]"
+                />
+                Lado {side.index + 1}
+              </span>
+              <span className="tabular-nums text-[var(--color-text-muted)]">{formatLength(side.length)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

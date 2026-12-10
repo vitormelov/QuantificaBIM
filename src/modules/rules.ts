@@ -105,7 +105,7 @@ const tapume: BudgetRule = {
           '01.002.001',
           m.tapumeArea,
           'preliminares',
-          `${f(m.perimeter)} m de divisa − ${m.gates} portão(ões) de 4 m = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`,
+          `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${m.gates} portão(ões) de 4 m = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`,
           s,
         ),
         ...line(ctx, '01.002.010', m.gates, 'preliminares', 'acesso de pessoas, materiais e caminhões', s),

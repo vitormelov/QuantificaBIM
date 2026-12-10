@@ -1,5 +1,6 @@
-import { memo, useMemo } from 'react'
-import { Line, Outlines } from '@react-three/drei'
+import { memo, useMemo, useState } from 'react'
+import { useThree } from '@react-three/fiber'
+import { Line } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
@@ -11,6 +12,7 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { formatNumber } from '@/utils/format'
 import { nextIndex, polygonClick } from '@/modules/drawing'
 
 /** Width discounted from the tapume for each gate, m */
@@ -20,6 +22,8 @@ export interface SiteProps {
   vertices: Vec2[]
   tapumeHeight: number
   gates: number
+  /** Indices of the sides (edge i goes from vertex i to i+1) that get no tapume */
+  tapumeOff: number[]
   color: string
 }
 
@@ -29,16 +33,54 @@ export function getSiteProps(el: ElementRecord): SiteProps {
     vertices: (p.vertices as Vec2[]) ?? [],
     tapumeHeight: Number(p.tapumeHeight ?? 2.2),
     gates: Math.max(0, Math.round(Number(p.gates ?? 1))),
+    tapumeOff: Array.isArray(p.tapumeOff) ? (p.tapumeOff as number[]) : [],
     color: String(p.color ?? '#86efac'),
   }
 }
 
+/** The lot's sides, in drawing order, with whether each one gets tapume. */
+export function siteSides(el: ElementRecord) {
+  const { vertices, tapumeOff } = getSiteProps(el)
+  return vertices.map((a, i) => {
+    const b = vertices[(i + 1) % vertices.length]
+    return { index: i, a, b, length: distance2(a, b), on: !tapumeOff.includes(i) }
+  })
+}
+
 export function siteMeasures(el: ElementRecord) {
   const s = getSiteProps(el)
+  const sides = siteSides(el)
   const area = polygonArea(s.vertices)
   const perimeter = polygonPerimeter(s.vertices)
-  const tapumeLength = Math.max(0, perimeter - s.gates * GATE_WIDTH)
-  return { ...s, area, perimeter, tapumeLength, tapumeArea: tapumeLength * s.tapumeHeight }
+  const sidesOn = sides.filter((sd) => sd.on)
+  const tapumeSidesLength = sidesOn.reduce((a, sd) => a + sd.length, 0)
+  // Gates only make sense where there is tapume.
+  const gates = sidesOn.length > 0 ? s.gates : 0
+  const tapumeLength = Math.max(0, tapumeSidesLength - gates * GATE_WIDTH)
+  return {
+    ...s,
+    gates,
+    area,
+    perimeter,
+    sideCount: sides.length,
+    sidesOnCount: sidesOn.length,
+    tapumeSidesLength,
+    tapumeLength,
+    tapumeArea: tapumeLength * s.tapumeHeight,
+  }
+}
+
+/** Turns the tapume of one side on or off (one undo step). */
+export function toggleTapumeSide(site: ElementRecord, index: number) {
+  const store = useEditorStore.getState()
+  const { tapumeOff } = getSiteProps(site)
+  const turningOff = !tapumeOff.includes(index)
+  const next = turningOff ? [...tapumeOff, index] : tapumeOff.filter((i) => i !== index)
+  store.updateElementProps(site.id, { tapumeOff: next })
+  const side = siteSides(site)[index]
+  store.notify(
+    `Lado ${index + 1} (${formatNumber(side?.length ?? 0)} m): tapume ${turningOff ? 'desligado' : 'ligado'}`,
+  )
 }
 
 const noRaycast = () => null
@@ -46,59 +88,79 @@ const noRaycast = () => null
 function SiteMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const showTapume = useEditorStore((s) => !s.budget.disabledRules.includes('tapume'))
+  const gl = useThree((s) => s.gl)
+  const [hovered, setHovered] = useState<number | null>(null)
   const { vertices, tapumeHeight, color } = getSiteProps(element)
-  const edges = useMemo(
-    () => vertices.map((v, i) => [v, vertices[(i + 1) % vertices.length]] as [Vec2, Vec2]),
-    [vertices],
-  )
+  const sides = useMemo(() => siteSides(element), [element])
   if (vertices.length < 3) return null
-  const y = baseY - 0.02
+  // Just above the invisible drawing plane at the level, so the lot itself can be clicked.
+  const y = baseY + 0.003
+
+  const canEdit = () => !ghost && useEditorStore.getState().activeToolId === 'select'
 
   return (
     <group>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, y - 0.005, 0]}
+        position={[0, y, 0]}
         onClick={elementClick(element.id, onSelect, ghost)}
         userData={{ elementId: element.id }}
       >
-        <extrudeGeometry args={[createHorizontalShape(vertices), { depth: 0.005, bevelEnabled: false }]} />
+        <extrudeGeometry args={[createHorizontalShape(vertices), { depth: 0.004, bevelEnabled: false }]} />
         <meshBasicMaterial
           key={materialKey(ghost)}
           color={color}
           transparent
-          opacity={ghost ? 0.12 : 0.3}
+          opacity={ghost ? 0.12 : selected ? 0.45 : 0.3}
           depthWrite={false}
         />
-        {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
       </mesh>
+      {/* A flat lot can't use Outlines (it would fill the whole area), so selection = solid blue border. */}
       <Line
         points={[...vertices, vertices[0]].map((v) => [v[0], y + 0.01, v[1]] as [number, number, number])}
-        color="#15803d"
-        lineWidth={2}
-        dashed
+        color={selected ? SELECTION_COLOR : '#15803d'}
+        lineWidth={selected ? 3 : 2}
+        dashed={!selected}
         dashSize={0.4}
         gapSize={0.2}
         raycast={noRaycast}
       />
-      {/* Tapume: translucent so the building inside stays visible; never blocks clicks. */}
+      {/* Tapume per side: click a side (Selecionar, pacote Terreno) to switch it on/off.
+          Off sides stay as a faint red panel so they can be switched back on. */}
       {showTapume &&
-        edges.map(([a, b], i) => {
-          const length = distance2(a, b)
-          if (length < 0.05) return null
-          const c = wallCenter(a, b)
+        sides.map((side) => {
+          if (side.length < 0.05) return null
+          if (!side.on && ghost) return null
+          const c = wallCenter(side.a, side.b)
+          const hot = hovered === side.index
           return (
             <mesh
-              key={i}
+              key={side.index}
               position={[c[0], baseY + tapumeHeight / 2, c[2]]}
-              rotation={[0, wallYaw(a, b), 0]}
-              raycast={noRaycast}
+              rotation={[0, wallYaw(side.a, side.b), 0]}
+              raycast={ghost ? noRaycast : undefined}
+              onClick={(e) => {
+                if (!canEdit()) return
+                e.stopPropagation()
+                onSelect(element.id, [e.point.x, e.point.y, e.point.z], e.nativeEvent)
+                toggleTapumeSide(element, side.index)
+              }}
+              onPointerOver={(e) => {
+                if (!canEdit()) return
+                e.stopPropagation()
+                setHovered(side.index)
+                gl.domElement.style.cursor = 'pointer'
+              }}
+              onPointerOut={() => {
+                setHovered((h) => (h === side.index ? null : h))
+                gl.domElement.style.cursor = ''
+              }}
             >
-              <boxGeometry args={[0.03, tapumeHeight, length]} />
+              <boxGeometry args={[side.on ? 0.03 : 0.02, tapumeHeight, side.length]} />
               <meshStandardMaterial
-                color="#c9a66b"
+                color={side.on ? (hot ? '#a87f3d' : '#c9a66b') : hot ? '#f87171' : '#fca5a5'}
                 transparent
-                opacity={ghost ? 0.15 : 0.45}
+                opacity={ghost ? 0.15 : side.on ? (hot ? 0.75 : 0.45) : hot ? 0.45 : 0.18}
                 depthWrite={false}
                 roughness={0.9}
               />
