@@ -58,7 +58,7 @@ O topo do editor alterna entre três áreas de trabalho:
 |--------|-----------|
 | **Terreno** | Contorno do lote (retangular ou irregular), altura do tapume, portões |
 | **Arquitetura** | Cômodo, piso, parede, forro, porta, janela |
-| **Estrutural** | Sapata, pilar, viga, laje (maciça, treliçada ou nervurada; de piso ou de teto) |
+| **Estrutural** | Fundação (bloco, bloco com cálice, bloco sobre estacas hélice contínua, sapata de topo trapezoidal — retangular ou triangular, com chanfros), pilar, viga, laje (maciça, treliçada ou nervurada; de piso ou de teto) |
 | **Orçamento** | Orçamento geral: totais por pacote, serviços → insumos, curva ABC, BDI, relatório/CSV |
 
 No pacote de modelagem ativo, os elementos do outro pacote aparecem translúcidos (referência) e não recebem clique. Cada elemento declara seu pacote (`package` no `ElementModule`).
@@ -75,6 +75,7 @@ deduz o que o modelo **exige** — regras em `src/modules/rules.ts`, cada uma co
 | Terreno | Limpeza, tapume + portão, placa de obra, água e energia provisórias |
 | Construção no térreo | Locação da obra (gabarito) |
 | Sapatas | Escavação com folga, lastro, reaterro e bota-fora (empolamento 30%) |
+| Estacas hélice contínua | Mobilização da perfuratriz (uma vez por obra) e a terra das estacas no bota-fora |
 | Laje suspensa | Escoramento |
 | Laje de piso no térreo | Compactação, lastro de brita e lona (sem escoras) |
 | Laje nervurada | Cubetas, tablado, tela soldada, forma de borda, concreto pela espessura média |

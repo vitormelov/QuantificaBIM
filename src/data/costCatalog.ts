@@ -78,7 +78,20 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.005', description: 'Retroescavadeira com operador', unit: 'h', type: 'equipamento', price: 190.0 },
   { code: 'EQ.006', description: 'Caminhão basculante 6 m³ com motorista', unit: 'h', type: 'equipamento', price: 160.0 },
   { code: 'EQ.007', description: 'Compactador de solo tipo sapo', unit: 'h', type: 'equipamento', price: 9.0 },
+  { code: 'EQ.008', description: 'Perfuratriz hélice contínua com bomba de concreto e operador', unit: 'h', type: 'equipamento', price: 1400.0 },
+  { code: 'EQ.009', description: 'Martelete rompedor elétrico', unit: 'h', type: 'equipamento', price: 12.0 },
+  { code: 'EQ.010', description: 'Mobilização e desmobilização de perfuratriz hélice contínua', unit: 'un', type: 'equipamento', price: 9500.0 },
 ]
+
+/** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
+export const PILE_DIAMETERS: { d: number; steelKgPerM: number; rigHoursPerM: number }[] = [
+  { d: 0.3, steelKgPerM: 3.5, rigHoursPerM: 0.025 },
+  { d: 0.4, steelKgPerM: 5.0, rigHoursPerM: 0.03 },
+  { d: 0.5, steelKgPerM: 7.0, rigHoursPerM: 0.035 },
+  { d: 0.6, steelKgPerM: 9.0, rigHoursPerM: 0.04 },
+]
+
+export const pileCode = (d: number) => `02.001.0${Math.round(d * 100)}`
 
 const c = (insumo: string, coef: number) => ({ insumo, coef })
 
@@ -338,6 +351,30 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('MA.062', 0.25), c('MA.063', 1), c('MO.003', 0.4), c('MO.002', 0.2)],
+  },
+
+  // ——— Estacas hélice contínua (one composition per diameter) ———
+  ...PILE_DIAMETERS.map(({ d, rigHoursPerM }) => ({
+    code: pileCode(d),
+    description: `Estaca hélice contínua Ø${Math.round(d * 100)}cm, perfuração e concretagem (concreto fck 25)`,
+    origin: ORIGIN,
+    unit: 'm',
+    // Concrete per meter = section area × 1,10 (sobreconsumo)
+    items: [c('MA.005', Math.round(Math.PI * (d / 2) ** 2 * 1.1 * 10000) / 10000), c('EQ.008', rigHoursPerM), c('MO.001', 0.05), c('MO.002', 0.25)],
+  })),
+  {
+    code: '02.003.001',
+    description: 'Arrasamento da cabeça de estaca (corte e limpeza da armadura)',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.009', 0.5), c('MO.001', 1), c('MO.002', 1)],
+  },
+  {
+    code: '02.004.001',
+    description: 'Mobilização e desmobilização de equipamento de hélice contínua',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.010', 1)],
   },
 
   // ——— Movimento de terra e base ———

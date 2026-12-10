@@ -32,6 +32,11 @@ import {
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 export type CameraCommand = { type: 'top' | 'iso' | 'fit'; nonce: number }
 export type BudgetTab = 'assistente' | 'servicos' | 'insumos'
+/** Kind of foundation the Sapata tool places (chosen in the toolbar flyout) */
+export interface FootingPreset {
+  type: 'bloco' | 'calice' | 'estacas' | 'sapata'
+  shape: 'retangular' | 'triangular'
+}
 export type NewElement = Omit<ElementRecord, 'id' | 'meta'> & { id?: string }
 
 interface EditorState {
@@ -102,6 +107,8 @@ interface EditorState {
   /** Which tab the Orçamento workspace shows */
   budgetTab: BudgetTab
   setBudgetTab: (tab: BudgetTab) => void
+  footingPreset: FootingPreset
+  setFootingPreset: (preset: Partial<FootingPreset>) => void
   recomputeSummary: () => void
   configureAutosave: () => void
   touchAutosave: () => void
@@ -162,8 +169,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   hiddenTypes: [],
   notice: null,
   budgetTab: 'assistente',
+  footingPreset: { type: 'bloco', shape: 'retangular' },
 
   setBudgetTab: (tab) => set({ budgetTab: tab }),
+
+  setFootingPreset: (preset) => set({ footingPreset: { ...get().footingPreset, ...preset } }),
 
   toggleRule: (ruleId) => {
     const disabled = get().budget.disabledRules

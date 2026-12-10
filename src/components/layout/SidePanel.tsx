@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { registry } from '@/engine/registry'
 import { pricingFor, useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatLength, formatNumber } from '@/utils/format'
@@ -7,7 +7,8 @@ import { getFloorProps } from '@/modules/floor'
 import { getWallProps, openingGaps, openingRange, wallLength } from '@/geometry/wall'
 import { getCeilingProps } from '@/modules/ceiling'
 import { getOpeningProps, setOpeningGap } from '@/modules/door'
-import { columnCandidates, connectFooting, footingMeasures } from '@/modules/structure/footing'
+import { columnCandidates, connectFooting, footingMeasures, getFootingProps } from '@/modules/structure/footing'
+import { defaultPileLayout, fitBlockToPiles, insideBy, footprintPolygon } from '@/modules/structure/footingGeometry'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
@@ -15,7 +16,7 @@ import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
 import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
 import { CATEGORY_LABELS } from '@/data/costCatalog'
-import type { ElementRecord } from '@/types'
+import type { ElementRecord, Vec2 } from '@/types'
 
 type Tab = 'traits' | 'cost'
 
@@ -157,7 +158,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 
       {element.type === 'footing' && <FootingColumnLink footing={element} elements={elements} />}
 
-      {schema.filter((field) => !field.showIf || field.showIf(element)).map((field) => {
+      {schema.filter((field) => !field.showIf || field.showIf(element, elements)).map((field) => {
         // Elements saved before a field existed fall back to the module default (not 0).
         const value = element.props[field.key] ?? mod?.defaultProps[field.key]
         return (
@@ -204,6 +205,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 
       {isHosted && <OpeningPosition element={element} elements={elements} />}
       {element.type === 'site' && <TapumeSides site={element} />}
+      {element.type === 'footing' && element.props.piles === 'sim' && <FootingPiles footing={element} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -246,6 +248,90 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 }
 
 /** Connects the footing to a column of the same level (nearest first). */
+/** Pile count and the position of each pile (fine adjustments), relative to the block center. */
+function FootingPiles({ footing }: { footing: ElementRecord }) {
+  const updateElementProps = useEditorStore((s) => s.updateElementProps)
+  const f = getFootingProps(footing)
+  const poly = footprintPolygon(f.shape, f.width, f.length, f.chamfer, f.rotation)
+  const piles = f.pilePositions
+  const small =
+    'w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-2 py-1 text-xs tabular-nums outline-none focus:border-[var(--color-accent)]'
+
+  const relayout = (count: number, fit: boolean) => {
+    const pilePositions = defaultPileLayout(count, f.pileDiameter, f.shape, f.rotation)
+    updateElementProps(footing.id, {
+      pilePositions,
+      ...(fit ? fitBlockToPiles(pilePositions, f.pileDiameter, f.shape, f.rotation) : {}),
+    })
+  }
+  const move = (i: number, axis: 0 | 1, value: number) => {
+    const next = piles.map((p) => [...p] as Vec2)
+    next[i][axis] = value
+    updateElementProps(footing.id, { pilePositions: next })
+  }
+
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-[var(--color-text)]">Estacas</p>
+        <label className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+          Quantidade
+          <NumberField
+            value={piles.length}
+            min={1}
+            max={9}
+            step={1}
+            ariaLabel="Quantidade de estacas"
+            className="w-12 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:border-[var(--color-accent)]"
+            onCommit={(n) => relayout(Math.round(n), true)}
+          />
+        </label>
+      </div>
+      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        Posição de cada estaca a partir do centro do bloco. Use as setas ↑↓ nos campos para ajustar de
+        5 em 5 cm.
+      </p>
+      <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-2 gap-y-1 text-xs">
+        <span />
+        <span className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">X (m)</span>
+        <span className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">Y (m)</span>
+        {piles.map((p, i) => {
+          const ok = insideBy(p, poly, f.pileDiameter / 2)
+          return (
+            <Fragment key={i}>
+              <span className={`whitespace-nowrap ${ok ? '' : 'font-semibold text-amber-700'}`} title={ok ? '' : 'Fora do bloco'}>
+                {ok ? '' : '⚠ '}E{i + 1}
+              </span>
+              <NumberField value={p[0]} step={0.05} min={-10} max={10} className={small} onCommit={(v) => move(i, 0, v)} />
+              <NumberField value={p[1]} step={0.05} min={-10} max={10} className={small} onCommit={(v) => move(i, 1, v)} />
+            </Fragment>
+          )
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => relayout(piles.length, false)}
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg)]"
+          title="Volta as estacas para o arranjo padrão (espaçamento de 3 diâmetros)"
+        >
+          Redistribuir
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            updateElementProps(footing.id, fitBlockToPiles(piles, f.pileDiameter, f.shape, f.rotation))
+          }
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg)]"
+          title="Redimensiona o bloco para cobrir as estacas com 15cm além do raio"
+        >
+          Ajustar bloco às estacas
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function FootingColumnLink({ footing, elements }: { footing: ElementRecord; elements: ElementRecord[] }) {
   const candidates = columnCandidates(footing, elements)
   const current = String(footing.props.columnId ?? '')

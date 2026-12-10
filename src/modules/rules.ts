@@ -15,6 +15,7 @@ import { getWallProps } from '@/geometry/wall'
 import { getFloorProps } from '@/modules/floor'
 import { getOpeningProps } from '@/modules/door'
 import { footingMeasures } from '@/modules/structure/footing'
+import { insideBy } from '@/modules/structure/footingGeometry'
 import { getColumnProps } from '@/modules/structure/column'
 import { slabMeasures } from '@/modules/structure/slab'
 import { CODES } from '@/modules/structure/common'
@@ -172,7 +173,7 @@ const escavacaoFundacoes: BudgetRule = {
           CODES.excavation,
           m.excavation,
           'fundação',
-          `cava de ${f(m.width + 0.4)} × ${f(m.length + 0.4)} × ${f(m.depth)} m (20cm de folga por lado)`,
+          `cava de ${f(m.sizeX + 0.4)} × ${f(m.sizeZ + 0.4)} × ${f(m.depth)} m (20cm de folga por lado)`,
           el,
         ),
         ...line(ctx, CODES.leanConcrete, m.leanArea, 'fundação', 'concreto magro de 5cm no fundo da cava', el),
@@ -184,22 +185,41 @@ const escavacaoFundacoes: BudgetRule = {
 const botaFora: BudgetRule = {
   id: 'bota_fora',
   title: 'Bota-fora da terra escavada',
-  why: 'A terra que não volta para a cava (o volume ocupado pelas sapatas) precisa ser carregada e levada embora.',
-  trigger: 'Aparece quando você desenha sapatas.',
+  why: 'A terra que não volta para a cava (o volume ocupado pelas fundações) e a que a hélice tira das estacas precisa ser carregada e levada embora.',
+  trigger: 'Aparece quando você desenha sapatas ou blocos.',
   pkg: 'estrutural',
   apply: (ctx) => {
     const footings = ofType(ctx, 'footing')
-    const leftover = footings.reduce((a, el) => {
+    let leftover = 0
+    let pileSoil = 0
+    for (const el of footings) {
       const m = footingMeasures(el, ctx.elements)
-      return a + Math.max(0, m.excavation - m.backfill)
-    }, 0)
-    const volume = leftover * SWELL
+      leftover += Math.max(0, m.excavation - m.backfill)
+      pileSoil += m.piles?.spoil ?? 0
+    }
+    const volume = (leftover + pileSoil) * SWELL
+    const parts = [`${f(leftover)} m³ das cavas`]
+    if (pileSoil > 0) parts.push(`${f(pileSoil)} m³ das estacas`)
+    return line(ctx, CODES.muckAway, volume, 'fundação', `${parts.join(' + ')} × 1,30 de empolamento`)
+  },
+}
+
+const mobilizacaoEstacas: BudgetRule = {
+  id: 'mobilizacao_estacas',
+  title: 'Mobilização da perfuratriz',
+  why: 'A perfuratriz de hélice contínua vem de caminhão até a obra e volta no fim — paga-se uma vez, não por estaca.',
+  trigger: 'Aparece quando algum bloco tem estacas hélice contínua.',
+  pkg: 'estrutural',
+  apply: (ctx) => {
+    const withPiles = ofType(ctx, 'footing').filter((el) => footingMeasures(el, ctx.elements).piles)
+    if (withPiles.length === 0) return []
+    const piles = withPiles.reduce((a, el) => a + (footingMeasures(el, ctx.elements).piles?.count ?? 0), 0)
     return line(
       ctx,
-      CODES.muckAway,
-      volume,
+      '02.004.001',
+      1,
       'fundação',
-      `${f(leftover)} m³ que sobram de ${footings.length} sapata(s) × 1,30 de empolamento`,
+      `uma ida e volta do equipamento para ${piles} estaca(s) em ${withPiles.length} bloco(s)`,
     )
   },
 }
@@ -289,6 +309,7 @@ export const RULES: BudgetRule[] = [
   locacaoObra,
   escavacaoFundacoes,
   botaFora,
+  mobilizacaoEstacas,
   escoramentoLajes,
   baseLajeSolo,
   vergas,
@@ -396,7 +417,27 @@ const outsideSite: ModelCheck = (ctx) => {
   return out
 }
 
+const pilesOutsideBlock: ModelCheck = (ctx) =>
+  ofType(ctx, 'footing').flatMap((el) => {
+    const m = footingMeasures(el, ctx.elements)
+    if (!m.piles) return []
+    const bad = m.pilePositions
+      .map((p, i) => ({ i, ok: insideBy(p, m.poly, m.piles!.diameter / 2) }))
+      .filter((r) => !r.ok)
+    if (bad.length === 0) return []
+    return [
+      {
+        id: `piles-outside-${el.id}`,
+        severity: 'warn' as const,
+        text: `${el.name}: estaca(s) ${bad.map((b) => b.i + 1).join(', ')} saem do bloco — ajuste a posição ou use “Ajustar bloco às estacas”.`,
+        elementId: el.id,
+        pkg: 'estrutural' as const,
+      },
+    ]
+  })
+
 export const CHECKS: ModelCheck[] = [
+  pilesOutsideBlock,
   missingSite,
   missingFoundations,
   columnsWithoutFooting,

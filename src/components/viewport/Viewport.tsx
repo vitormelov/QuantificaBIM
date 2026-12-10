@@ -13,6 +13,7 @@ import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged } from '@/modules/shared'
+import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
 import type { ElementRecord, Vec2, Vec3 } from '@/types'
@@ -291,6 +292,7 @@ function ViewportHints() {
   const snapKind = useEditorStore((s) => s.snapKind)
   const cameraDistance = useEditorStore((s) => s.cameraDistance)
   const notice = useEditorStore((s) => s.notice)
+  const footingPreset = useEditorStore((s) => s.footingPreset)
 
   const tip = useMemo(() => {
     switch (activeToolId) {
@@ -312,8 +314,10 @@ function ViewportHints() {
         return 'Clique sobre uma parede para inserir a janela'
       case 'ceiling.create':
         return 'Clique sobre um piso para criar o forro'
-      case 'footing.place':
-        return 'Clique para posicionar a sapata (encaixa em cantos e pilares)'
+      case 'footing.place': {
+        const label = FOOTING_PRESETS.find((p) => p.type === footingPreset.type)?.label ?? 'Sapata'
+        return `Clique para posicionar: ${label} ${footingPreset.shape} (encaixa em pilares) · troque o tipo no botão Sapata`
+      }
       case 'column.place':
         return 'Clique para posicionar o pilar (encaixa nos cantos das paredes)'
       case 'beam.draw':
@@ -341,7 +345,7 @@ function ViewportHints() {
       default:
         return 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset])
 
   const saveLabel =
     saveStatus === 'saving'
