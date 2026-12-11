@@ -216,6 +216,13 @@ export const COMPOSICOES: Composicao[] = [
     items: [c('MA.031', 0.28), c('MO.005', 0.42), c('MO.002', 0.05)],
   },
   {
+    code: '04.030.001',
+    description: 'Revestimento em porcelanato 60x60cm em pilar, com argamassa AC-III (dupla colagem) e rejunte',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.023', 1.12), c('MA.020', 8), c('MA.021', 0.3), c('MO.007', 0.9), c('MO.002', 0.4)],
+  },
+  {
     code: '09.001.020',
     description: 'Pintura acrílica duas demãos direto no concreto, com selador',
     origin: ORIGIN,

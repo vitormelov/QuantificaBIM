@@ -24,7 +24,7 @@ import {
   repeatPile,
 } from '@/modules/structure/pile'
 import { PILE_DIAMETERS } from '@/data/costCatalog'
-import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, type ColumnFinish } from '@/modules/structure/column'
+import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
@@ -486,7 +486,7 @@ function ColumnFinishes({ column, elements }: { column: ElementRecord; elements:
     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
       <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Revestimento</p>
       <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-        Aplicado nas faces expostas: {formatArea(m.finishArea)}. Sem reboco, a pintura é acrílica direto no concreto, com selador.
+        Aplicado nas faces expostas: {formatArea(m.finishArea)}. As camadas aparecem no 3D em degraus no topo do pilar, de dentro para fora. Sem reboco, a pintura é acrílica direto no concreto, com selador.
       </p>
       <div className="mb-2 flex flex-wrap gap-1">
         {FINISH_PRESETS.map((p) => (
@@ -508,6 +508,11 @@ function ColumnFinishes({ column, elements }: { column: ElementRecord; elements:
         {COLUMN_FINISHES.map((f) => (
           <label key={f.id} className="flex items-center gap-2 text-xs text-[var(--color-text)]">
             <input type="checkbox" checked={layers.includes(f.id)} onChange={() => toggle(f.id)} />
+            <span
+              className="inline-block h-3 w-3 rounded-sm border border-black/20"
+              style={{ background: finishColor(f, m.finishColor) }}
+              title="Cor desta camada no 3D"
+            />
             {f.label}
           </label>
         ))}
