@@ -44,6 +44,15 @@ function sceneBounds(elements: ElementRecord[], levels: Level[]) {
       for (const v of (el.props.vertices as Vec2[]) ?? []) add(v, el.placement.levelId, 0.1)
     }
   }
+  // Visible bases (PDF) count too: right after an import the view must show them.
+  const { underlays, viewMode, activeLevelId } = useEditorStore.getState()
+  for (const u of underlays) {
+    if (!u.visible || (viewMode === 'planta' && u.levelId !== activeLevelId)) continue
+    const base = elevation.get(u.levelId)?.elevation ?? 0
+    const r = Math.hypot(u.pixelWidth, u.pixelHeight) * u.metersPerPixel * 0.5
+    box.expandByPoint(new THREE.Vector3(u.position[0] - r, base, u.position[1] - r))
+    box.expandByPoint(new THREE.Vector3(u.position[0] + r, base, u.position[1] + r))
+  }
   if (box.isEmpty()) {
     box.set(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6))
   }

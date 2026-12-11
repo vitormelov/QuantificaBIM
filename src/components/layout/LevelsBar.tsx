@@ -3,6 +3,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { MAX_LEVELS } from '@/utils/levels'
 import { formatNumber } from '@/utils/format'
 import { NumberField } from '@/components/ui/fields'
+import { UnderlayImportButton } from '@/components/layout/UnderlayImport'
 
 const smallInput =
   'mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]'
@@ -76,6 +77,10 @@ export function LevelsBar() {
   const updateLevel = useEditorStore((s) => s.updateLevel)
   const [collapsed, setCollapsed] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
+  const underlays = useEditorStore((s) => s.underlays)
+  const selectedUnderlayId = useEditorStore((s) => s.selectedUnderlayId)
+  const selectUnderlay = useEditorStore((s) => s.selectUnderlay)
+  const updateUnderlay = useEditorStore((s) => s.updateUnderlay)
 
   const sorted = [...levels].sort((a, b) => b.index - a.index)
   const active = levels.find((l) => l.id === activeLevelId)
@@ -141,6 +146,35 @@ export function LevelsBar() {
             </Branch>
             <Branch title="Vistas 3D">
               <Leaf icon="◈" label="3D" active={viewMode === '3d'} onClick={() => requestCamera('iso')} title="Vista 3D de todo o projeto" />
+            </Branch>
+            <Branch title="Bases (PDF)">
+              {underlays.map((u) => (
+                <li key={u.id} className="flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectUnderlay(u.id)
+                      if (u.levelId !== activeLevelId) setActiveLevelId(u.levelId)
+                    }}
+                    title={`${u.name} · ${levels.find((l) => l.id === u.levelId)?.name ?? ''}`}
+                    className={`flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-7 pr-1 text-left ${
+                      u.id === selectedUnderlayId ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'hover:bg-[var(--color-bg)]'
+                    } ${u.visible ? '' : 'opacity-50'}`}
+                  >
+                    <span className="w-3 text-center text-[10px] opacity-70">▤</span>
+                    <span className="truncate text-xs font-medium">{u.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateUnderlay(u.id, { visible: !u.visible })}
+                    title={u.visible ? 'Ocultar' : 'Mostrar'}
+                    className="px-2 text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-accent)]"
+                  >
+                    {u.visible ? '👁' : '—'}
+                  </button>
+                </li>
+              ))}
+              <UnderlayImportButton />
             </Branch>
             <Branch title="Pavimentos (níveis)">
               {sorted.map((level) => (

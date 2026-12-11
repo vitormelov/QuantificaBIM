@@ -24,6 +24,7 @@ import {
   repeatPile,
 } from '@/modules/structure/pile'
 import { PILE_DIAMETERS } from '@/data/costCatalog'
+import { UnderlayCard } from '@/components/layout/UnderlayCard'
 import { ColumnsBatchCard, ConnectionsCard, CopiesCard } from '@/components/layout/ConnectionsCard'
 import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
@@ -103,6 +104,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
   const updateElement = useEditorStore((s) => s.updateElement)
   const updateElementPlacement = useEditorStore((s) => s.updateElementPlacement)
   const deleteSelected = useEditorStore((s) => s.deleteSelected)
+  const selectedUnderlayId = useEditorStore((s) => s.selectedUnderlayId)
 
   const selected = elements.filter((e) => selectedIds.includes(e.id))
   const element = selected.length === 1 ? selected[0] : undefined
@@ -114,6 +116,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
   const costOf = (ids: string[]) =>
     lineItems.filter((i) => i.elementId && ids.includes(i.elementId)).reduce((a, i) => a + i.subtotal, 0)
 
+  if (selected.length === 0 && selectedUnderlayId) return <UnderlayCard />
   if (selected.length === 0) {
     return (
       <div className="flex flex-col gap-3 text-sm leading-relaxed text-[var(--color-text-muted)]">

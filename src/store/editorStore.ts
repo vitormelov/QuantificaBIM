@@ -18,6 +18,7 @@ import {
   type ProjectMeta,
   type QuantitySummary,
   type Vec2,
+  type Underlay,
   type WorkspaceId,
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
@@ -124,6 +125,13 @@ interface EditorState {
   configureAutosave: () => void
   touchAutosave: () => void
   updateMeta: (patch: Partial<ProjectMeta>) => void
+  /** Bases (PDF/imagens) to draw over */
+  underlays: Underlay[]
+  selectedUnderlayId: string | null
+  addUnderlay: (u: Underlay) => void
+  updateUnderlay: (id: string, patch: Partial<Underlay>) => void
+  removeUnderlay: (id: string) => void
+  selectUnderlay: (id: string | null) => void
 }
 
 const emptySummary: QuantitySummary = {
@@ -218,6 +226,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       project,
       elements: structuredClone(project.document.elements),
       levels: structuredClone(levels),
+      underlays: structuredClone(project.document.underlays ?? []),
+      selectedUnderlayId: null,
       budget,
       // A new, empty project starts where the job starts: on the lot.
       activePackage: project.document.elements.length === 0 ? 'terreno' : 'arquitetura',
@@ -245,6 +255,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       project: null,
       elements: [],
       levels: [],
+      underlays: [],
+      selectedUnderlayId: null,
       budget: DEFAULT_BUDGET,
       activeLevelId: null,
       selectedIds: [],
@@ -353,9 +365,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().touchAutosave()
   },
 
-  setSelectedIds: (ids) => set({ selectedIds: ids }),
+  setSelectedIds: (ids) => set({ selectedIds: ids, ...(ids.length ? { selectedUnderlayId: null } : {}) }),
 
-  selectOne: (id) => set({ selectedIds: id ? [id] : [] }),
+  selectOne: (id) => set({ selectedIds: id ? [id] : [], selectedUnderlayId: null }),
 
   toggleSelected: (id) => {
     const ids = get().selectedIds
@@ -559,7 +571,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     persistenceBridge.configure(
       async () => {
         // Snapshot synchronously so a flush during clearProject still saves the right data.
-        const { project, elements, levels, budget, summary } = get()
+        const { project, elements, levels, budget, summary, underlays } = get()
         if (!project) return
         const next: Project = {
           meta: {
@@ -573,6 +585,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             elements: structuredClone(elements),
             levels: structuredClone(levels),
             budget: structuredClone(budget),
+            underlays: structuredClone(underlays),
           },
         }
         await projectService.save(next)
@@ -586,6 +599,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!get().project) return
     persistenceBridge.schedule()
   },
+
+  underlays: [],
+  selectedUnderlayId: null,
+  addUnderlay: (u) => {
+    set({ underlays: [...get().underlays, u], selectedUnderlayId: u.id, selectedIds: [] })
+    get().touchAutosave()
+  },
+  updateUnderlay: (id, patch) => {
+    set({ underlays: get().underlays.map((u) => (u.id === id ? { ...u, ...patch } : u)) })
+    get().touchAutosave()
+  },
+  removeUnderlay: (id) => {
+    set({
+      underlays: get().underlays.filter((u) => u.id !== id),
+      selectedUnderlayId: get().selectedUnderlayId === id ? null : get().selectedUnderlayId,
+    })
+    get().touchAutosave()
+  },
+  selectUnderlay: (id) => set({ selectedUnderlayId: id, ...(id ? { selectedIds: [] } : {}) }),
 
   updateMeta: (patch) => {
     const { project } = get()

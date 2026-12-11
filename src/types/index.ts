@@ -70,9 +70,32 @@ export interface BudgetSettings {
   disabledRules: string[]
 }
 
+/**
+ * Base (underlay): a PDF page or picture laid on a level to draw over, like a linked
+ * PDF in Revit. The image itself stays in the browser (IndexedDB) under imageKey.
+ */
+export interface Underlay {
+  id: string
+  name: string
+  levelId: string
+  imageKey: string
+  /** Image size in pixels */
+  pixelWidth: number
+  pixelHeight: number
+  /** Real-world size of one pixel */
+  metersPerPixel: number
+  /** Center of the image in plan */
+  position: Vec2
+  /** Degrees, counter-clockwise seen from above */
+  rotation: number
+  opacity: number
+  visible: boolean
+}
+
 export interface ProjectDocument {
   elements: ElementRecord[]
   levels: Level[]
+  underlays?: Underlay[]
   budget?: BudgetSettings
   version: number
 }

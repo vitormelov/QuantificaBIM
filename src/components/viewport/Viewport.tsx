@@ -11,6 +11,8 @@ import { DraftPreview } from '@/components/viewport/DraftPreview'
 import { SnapTracker } from '@/components/viewport/SnapTracker'
 import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
+import { UnderlayLayer } from '@/components/viewport/UnderlayLayer'
+import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
@@ -36,6 +38,8 @@ const DRAW_TOOLS = new Set([
   'site.rect',
   'site.draw',
   'copy.place',
+  'underlay.calibrate',
+  'underlay.move',
 ])
 /** Tools that act on the clicked element */
 const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete', 'align'])
@@ -364,6 +368,7 @@ function SceneContent() {
       <group onPointerDown={onElementPointerDown}>{renderables}</group>
       <CopyPreview />
       <AlignOverlay />
+      <UnderlayLayer />
     </>
   )
 }
@@ -534,6 +539,7 @@ function ViewportHints() {
   const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
   const alignRef = useAlignStore((s) => s.reference)
+  const underlayFirst = useUnderlayTool((s) => s.first) != null
   const plan = useEditorStore((s) => s.viewMode === 'planta')
   const alignHint = alignRef
     ? 'Agora clique na face (paralela) do elemento que deve encostar na referência · Esc cancela'
@@ -585,6 +591,14 @@ function ViewportHints() {
           : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
       case 'align':
         return alignHint
+      case 'underlay.calibrate':
+        return underlayFirst
+          ? 'Agora clique na outra ponta da medida conhecida · Esc cancela'
+          : 'Calibrar escala: clique numa ponta de uma medida conhecida do PDF (ex.: uma cota)'
+      case 'underlay.move':
+        return underlayFirst
+          ? 'Agora clique onde esse ponto deve ficar (encaixa nos elementos) · Esc cancela'
+          : 'Mover base: clique num ponto do PDF (ex.: canto de um pilar)'
       case 'copy.place':
         return 'Clique onde quer cada cópia (encaixa na grade e nos cantos) · Esc termina'
       case 'measure':
@@ -598,7 +612,7 @@ function ViewportHints() {
           ? 'Planta baixa · Clique para selecionar · Ctrl+clique: vários · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
           : 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, underlayFirst])
 
   const saveLabel =
     saveStatus === 'saving'

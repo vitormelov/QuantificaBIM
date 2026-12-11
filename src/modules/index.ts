@@ -12,6 +12,7 @@ import { siteModule } from '@/modules/site'
 import { registerBudgetRules } from '@/modules/rules'
 import { copyTool } from '@/modules/copy'
 import { alignTool } from '@/modules/align'
+import { calibrateTool, moveUnderlayTool } from '@/modules/underlay/tools'
 import type { ToolDefinition } from '@/engine/types'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { segmentCoveredByWall } from '@/geometry/wall'
@@ -142,6 +143,8 @@ export function registerAllModules() {
   }
   registry.registerTool(copyTool)
   registry.registerTool(alignTool)
+  registry.registerTool(calibrateTool)
+  registry.registerTool(moveUnderlayTool)
   registered = true
 }
 
