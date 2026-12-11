@@ -9,14 +9,24 @@ import { useEditorStore } from '@/store/editorStore'
  *  - Mover base: click a point of the drawing, then where it must go (snaps to the model).
  */
 
+interface Calibration {
+  first: Vec2
+  measured: number
+}
+
 interface UnderlayToolState {
   first: Vec2 | null
   setFirst: (p: Vec2 | null) => void
+  /** Two points picked, waiting for the real length */
+  calibration: Calibration | null
+  setCalibration: (c: Calibration | null) => void
 }
 
 export const useUnderlayTool = create<UnderlayToolState>((set) => ({
   first: null,
   setFirst: (first) => set({ first }),
+  calibration: null,
+  setCalibration: (calibration) => set({ calibration }),
 }))
 
 useEditorStore.subscribe((s, prev) => {
@@ -26,12 +36,6 @@ useEditorStore.subscribe((s, prev) => {
 function target() {
   const s = useEditorStore.getState()
   return s.underlays.find((u) => u.id === s.selectedUnderlayId) ?? null
-}
-
-function parseMeters(text: string | null): number | null {
-  if (!text) return null
-  const v = Number(text.replace(',', '.').replace(/[^\d.]/g, ''))
-  return Number.isFinite(v) && v > 0 ? v : null
 }
 
 export function startUnderlayTool(id: 'underlay.calibrate' | 'underlay.move') {
@@ -61,22 +65,28 @@ export const calibrateTool: ToolDefinition = {
     const measured = Math.hypot(p[0] - first[0], p[1] - first[1])
     st.setFirst(null)
     if (measured < 1e-3) return
-    const real = parseMeters(
-      window.prompt(
-        `Distância entre os dois pontos no desenho, em metros (hoje mede ${measured.toFixed(2).replace('.', ',')} m):`,
-      ),
-    )
-    if (!real) return
-    const k = real / measured
-    // Scale about the first point, so it stays where it is.
-    s.updateUnderlay(u.id, {
-      metersPerPixel: u.metersPerPixel * k,
-      position: [first[0] + (u.position[0] - first[0]) * k, first[1] + (u.position[1] - first[1]) * k],
-    })
-    s.setActiveTool('select')
-    s.selectUnderlay(u.id)
-    s.notify(`Escala calibrada: ${real.toFixed(2).replace('.', ',')} m. Agora o PDF está em tamanho real.`)
+    st.setCalibration({ first, measured })
   },
+}
+
+/** Applies the real length typed for the two picked points: the base becomes 1:1. */
+export function applyCalibration(realMeters: number) {
+  const s = useEditorStore.getState()
+  const st = useUnderlayTool.getState()
+  const c = st.calibration
+  const u = target()
+  st.setCalibration(null)
+  if (!c || !u || !(realMeters > 0)) return
+  const k = realMeters / c.measured
+  // Scale about the first point, so it stays where it is.
+  s.updateUnderlay(u.id, {
+    metersPerPixel: u.metersPerPixel * k,
+    position: [c.first[0] + (u.position[0] - c.first[0]) * k, c.first[1] + (u.position[1] - c.first[1]) * k],
+  })
+  s.setActiveTool('select')
+  s.selectUnderlay(u.id)
+  const cm = Math.round(realMeters * 1000) / 10
+  s.notify(`Escala acertada: essa medida agora tem ${String(cm).replace('.', ',')} cm no projeto (1:1)`)
 }
 
 export const moveUnderlayTool: ToolDefinition = {

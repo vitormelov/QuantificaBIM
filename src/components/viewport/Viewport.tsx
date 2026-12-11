@@ -12,6 +12,7 @@ import { SnapTracker } from '@/components/viewport/SnapTracker'
 import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
 import { UnderlayLayer } from '@/components/viewport/UnderlayLayer'
+import { CalibrateDialog } from '@/components/layout/CalibrateDialog'
 import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
@@ -476,6 +477,7 @@ export function Viewport() {
       style={{ cursor: crosshair ? 'crosshair' : 'default' }}
     >
       <LevelsBar />
+      <CalibrateDialog />
       <Canvas
         camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
         gl={{ antialias: true, alpha: false }}
