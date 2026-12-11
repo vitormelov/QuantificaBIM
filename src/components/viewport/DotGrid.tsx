@@ -55,7 +55,11 @@ export function CameraDistanceTracker() {
 
   useFrame(() => {
     // Distance to the orbit target (not the origin) so snap LOD follows panning.
-    const d = camera.position.distanceTo(controls?.target ?? origin)
+    const ortho = camera as THREE.OrthographicCamera
+    // Planta (orthographic): the distance a 50° perspective camera would need to show the same area.
+    const d = ortho.isOrthographicCamera
+      ? (ortho.top - ortho.bottom) / ortho.zoom / 2 / Math.tan(THREE.MathUtils.degToRad(25))
+      : camera.position.distanceTo(controls?.target ?? origin)
     // Only publish meaningful changes (pick tolerances scale with it).
     if (Math.abs(d - lastStep.current) > lastStep.current * 0.05) {
       lastStep.current = d

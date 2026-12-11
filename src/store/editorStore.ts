@@ -67,6 +67,8 @@ interface EditorState {
   summary: QuantitySummary
   cameraDistance: number
   cameraCommand: CameraCommand | null
+  /** 'planta': orthographic view straight down (planta baixa) · '3d': perspective */
+  viewMode: '3d' | 'planta'
   hiddenTypes: string[]
   notice: { text: string; id: number } | null
 
@@ -175,6 +177,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   summary: emptySummary,
   cameraDistance: 30,
   cameraCommand: null,
+  viewMode: '3d',
   hiddenTypes: [],
   notice: null,
   budgetTab: 'assistente',
@@ -377,7 +380,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setCameraDistance: (d) => set({ cameraDistance: d }),
 
-  requestCamera: (type) => set({ cameraCommand: { type, nonce: Date.now() } }),
+  requestCamera: (type) =>
+    set({
+      cameraCommand: { type, nonce: Date.now() },
+      ...(type === 'top' ? { viewMode: 'planta' as const } : type === 'iso' ? { viewMode: '3d' as const } : {}),
+    }),
 
   toggleHiddenType: (type) => {
     const hidden = get().hiddenTypes

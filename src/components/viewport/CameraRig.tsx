@@ -8,11 +8,20 @@ import type { ElementRecord, Level, Vec2 } from '@/types'
 const DURATION = 0.5
 
 interface Tween {
+  fromZoom: number
+  toZoom: number
   fromPos: THREE.Vector3
   toPos: THREE.Vector3
   fromTarget: THREE.Vector3
   toTarget: THREE.Vector3
   t: number
+}
+
+let boxCache = new THREE.Box3()
+/** Footprint (x/z) of everything drawn, as computed by the last sceneBounds call. */
+function planBox(elements: ElementRecord[], levels: Level[]) {
+  sceneBounds(elements, levels)
+  return boxCache
 }
 
 /** Bounding sphere of everything drawn (falls back to a small area around the origin). */
@@ -38,14 +47,22 @@ function sceneBounds(elements: ElementRecord[], levels: Level[]) {
   if (box.isEmpty()) {
     box.set(new THREE.Vector3(-6, 0, -6), new THREE.Vector3(6, 3, 6))
   }
+  boxCache = box.clone()
   const sphere = box.getBoundingSphere(new THREE.Sphere())
   return { center: sphere.center, radius: Math.max(sphere.radius, 4) }
 }
 
-/** Animates the camera to the preset requested through the store (3D, planta, enquadrar). */
+/** Height of the plan camera above the target (orthographic: only the direction matters) */
+const PLAN_HEIGHT = 200
+
+/**
+ * Animates the camera to the preset requested through the store (3D, planta, enquadrar).
+ * In planta the camera is orthographic, straight down: a real floor plan.
+ */
 export function CameraRig() {
   const command = useEditorStore((s) => s.cameraCommand)
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null
   const tween = useRef<Tween | null>(null)
 
@@ -53,24 +70,48 @@ export function CameraRig() {
     if (!command || !controls) return
     const { elements, levels } = useEditorStore.getState()
     const { center, radius } = sceneBounds(elements, levels)
-    const fov = THREE.MathUtils.degToRad(camera.fov)
-    const distance = THREE.MathUtils.clamp((radius / Math.sin(fov / 2)) * 1.05, 6, 110)
 
+    if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
+      const ortho = camera as THREE.OrthographicCamera
+      const { min, max } = planBox(elements, levels)
+      const target = new THREE.Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2)
+      // Fit the drawing's footprint in the canvas, with a margin.
+      const w = Math.max(max.x - min.x, 4) * 1.25
+      const d = Math.max(max.z - min.z, 4) * 1.25
+      const zoom = THREE.MathUtils.clamp(Math.min(size.width / w, size.height / d), 3, 600)
+      tween.current = {
+        fromZoom: ortho.zoom,
+        toZoom: zoom,
+        fromPos: ortho.position.clone(),
+        // A hair off vertical so "up" on screen is −Z (north), as in the 3D top view.
+        toPos: target.clone().add(new THREE.Vector3(0, PLAN_HEIGHT, 0.001)),
+        fromTarget: controls.target.clone(),
+        toTarget: target,
+        t: 0,
+      }
+      return
+    }
+
+    const persp = camera as THREE.PerspectiveCamera
+    const fov = THREE.MathUtils.degToRad(persp.fov)
+    const distance = THREE.MathUtils.clamp((radius / Math.sin(fov / 2)) * 1.05, 6, 110)
     let dir: THREE.Vector3
-    if (command.type === 'top') dir = new THREE.Vector3(0, 1, 0.0001)
-    else if (command.type === 'iso') dir = new THREE.Vector3(1, 1.1, 1)
-    else dir = camera.position.clone().sub(controls.target)
+    if (command.type === 'iso' || command.type === 'top') dir = new THREE.Vector3(1, 1.1, 1)
+    else dir = persp.position.clone().sub(controls.target)
     dir.normalize()
 
     tween.current = {
-      fromPos: camera.position.clone(),
+      fromZoom: 1,
+      toZoom: 1,
+      fromPos: persp.position.clone(),
       toPos: center.clone().addScaledVector(dir, distance),
       fromTarget: controls.target.clone(),
       toTarget: center.clone(),
       t: 0,
     }
-    // Keyed on the nonce so clicking the same preset twice re-runs it.
-  }, [command?.nonce, controls])
+    // Keyed on the nonce (same preset twice re-runs it) and on the camera (switching
+    // between planta and 3D swaps the camera and the controls).
+  }, [command?.nonce, controls, camera])
 
   useFrame((_, delta) => {
     const tw = tween.current
@@ -79,6 +120,10 @@ export function CameraRig() {
     const k = 1 - Math.pow(1 - tw.t, 3)
     camera.position.lerpVectors(tw.fromPos, tw.toPos, k)
     controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k)
+    if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
+      camera.zoom = tw.fromZoom + (tw.toZoom - tw.fromZoom) * k
+      camera.updateProjectionMatrix()
+    }
     controls.update()
     if (tw.t >= 1) tween.current = null
   })

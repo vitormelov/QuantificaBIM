@@ -472,16 +472,23 @@ function ViewControls() {
   const hiddenTypes = useEditorStore((s) => s.hiddenTypes)
   const toggleHiddenType = useEditorStore((s) => s.toggleHiddenType)
   const ceilingsHidden = hiddenTypes.includes('ceiling')
+  const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const on = 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
 
   const btn =
     'rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
 
   return (
     <div className="absolute right-4 top-4 z-20 flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white/95 p-1 shadow-[var(--shadow-md)] backdrop-blur">
-      <button type="button" className={btn} onClick={() => requestCamera('iso')} title="Vista 3D">
+      <button type="button" className={`${btn} ${plan ? '' : on}`} onClick={() => requestCamera('iso')} title="Vista 3D">
         3D
       </button>
-      <button type="button" className={btn} onClick={() => requestCamera('top')} title="Vista superior (planta)">
+      <button
+        type="button"
+        className={`${btn} ${plan ? on : ''}`}
+        onClick={() => requestCamera('top')}
+        title="Planta baixa: vista de cima, sem perspectiva"
+      >
         Planta
       </button>
       <button type="button" className={btn} onClick={() => requestCamera('fit')} title="Enquadrar tudo (F)">
@@ -510,6 +517,7 @@ function ViewportHints() {
   const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
   const alignRef = useAlignStore((s) => s.reference)
+  const plan = useEditorStore((s) => s.viewMode === 'planta')
   const alignHint = alignRef
     ? 'Agora clique na face (paralela) do elemento que deve encostar na referência · Esc cancela'
     : 'Alinhar: clique na face de referência (ex.: borda do pilar) · atalho AA'
@@ -569,9 +577,11 @@ function ViewportHints() {
       case 'delete':
         return 'Clique em um elemento para apagar'
       default:
-        return 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
+        return plan
+          ? 'Planta baixa · Clique para selecionar · Ctrl+clique: vários · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
+          : 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan])
 
   const saveLabel =
     saveStatus === 'saving'
