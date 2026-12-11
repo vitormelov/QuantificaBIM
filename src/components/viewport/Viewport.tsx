@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { useCallback, useEffect, useMemo } from 'react'
 import { Canvas, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -153,6 +154,114 @@ function pickElement(e: ThreeEvent<PointerEvent | MouseEvent>, store: ReturnType
   }
   return first?.id
 }
+/** Set when a press lands on an element (then dragging moves it instead of box-selecting). */
+let pressedElement = false
+
+/**
+ * Seleção por janela (like Revit): press on empty space and drag. Left→right (solid frame)
+ * takes what is entirely inside; right→left (dashed) also what the frame touches.
+ * Ctrl adds to the current selection. Only the active level's editable elements count.
+ */
+function MarqueeSelect() {
+  const getThree = useThree((s) => s.get)
+
+  useEffect(() => {
+    const canvas = getThree().gl.domElement
+    const onDown = (down: PointerEvent) => {
+      pressedElement = false
+      const store = useEditorStore.getState()
+      if (store.activeToolId !== 'select' || down.button !== 0 || down.shiftKey) return
+      const rect = canvas.getBoundingClientRect()
+      let active = false
+      const onMove = (ev: PointerEvent) => {
+        if (!active) {
+          if (pressedElement) return cleanup()
+          if (Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) < 6) return
+          active = true
+        }
+        useMarquee.getState().set({
+          x0: down.clientX - rect.left,
+          y0: down.clientY - rect.top,
+          x1: ev.clientX - rect.left,
+          y1: ev.clientY - rect.top,
+        })
+      }
+      const onUp = (ev: PointerEvent) => {
+        cleanup()
+        if (!active) return
+        markDragEnd()
+        const box = {
+          x0: Math.min(down.clientX, ev.clientX) - rect.left,
+          x1: Math.max(down.clientX, ev.clientX) - rect.left,
+          y0: Math.min(down.clientY, ev.clientY) - rect.top,
+          y1: Math.max(down.clientY, ev.clientY) - rect.top,
+        }
+        const crossing = ev.clientX < down.clientX
+        const ids = elementsInBox(getThree(), rect, box, crossing)
+        const s = useEditorStore.getState()
+        const next = ev.ctrlKey || ev.metaKey ? [...new Set([...s.selectedIds, ...ids])] : ids
+        s.setSelectedIds(next)
+        if (ids.length) s.notify(`${next.length} elemento(s) selecionado(s) · Delete apaga`)
+      }
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        useMarquee.getState().set(null)
+      }
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+    }
+    // Capture: runs before R3F's handlers, which then flag a press on an element.
+    canvas.addEventListener('pointerdown', onDown, true)
+    return () => canvas.removeEventListener('pointerdown', onDown, true)
+  }, [getThree])
+
+  return null
+}
+
+const corner = new THREE.Vector3()
+const bounds = new THREE.Box3()
+
+/** Editable elements of the active level whose on-screen extent is in (or touches) the box. */
+function elementsInBox(
+  three: RootState,
+  rect: DOMRect,
+  box: { x0: number; x1: number; y0: number; y1: number },
+  crossing: boolean,
+): string[] {
+  const store = useEditorStore.getState()
+  const extent = new Map<string, { x0: number; x1: number; y0: number; y1: number }>()
+  three.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh || !mesh.visible || !mesh.geometry) return
+    const id = elementIdOf(o)
+    if (!id) return
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+    bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld)
+    const e = extent.get(id) ?? { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z)
+      corner.project(three.camera)
+      const x = ((corner.x + 1) / 2) * rect.width
+      const y = ((1 - corner.y) / 2) * rect.height
+      e.x0 = Math.min(e.x0, x)
+      e.x1 = Math.max(e.x1, x)
+      e.y0 = Math.min(e.y0, y)
+      e.y1 = Math.max(e.y1, y)
+    }
+    extent.set(id, e)
+  })
+  const ids: string[] = []
+  for (const [id, e] of extent) {
+    const el = store.elements.find((x) => x.id === id)
+    if (!el || el.placement.levelId !== store.activeLevelId || !isEditable(el, store)) continue
+    const inside = e.x0 >= box.x0 && e.x1 <= box.x1 && e.y0 >= box.y0 && e.y1 <= box.y1
+    const touches = e.x1 >= box.x0 && e.x0 <= box.x1 && e.y1 >= box.y0 && e.y0 <= box.y1
+    if (crossing ? touches : inside) ids.push(id)
+  }
+  return ids
+}
+
 /** What the last press picked, so the click that follows selects the same element. */
 let preferredPick: { id: string; at: number } | null = null
 
@@ -294,6 +403,7 @@ function SceneContent() {
     preferredPick = null
     if (store.activeToolId !== 'select' || e.nativeEvent.button !== 0 || e.nativeEvent.shiftKey) return
     const id = pickElement(e, store)
+    if (id) pressedElement = true
     if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) {
       preferredPick = id ? { id, at: performance.now() } : null
       return
@@ -369,6 +479,7 @@ function SceneContent() {
       <group onPointerDown={onElementPointerDown}>{renderables}</group>
       <CopyPreview />
       <AlignOverlay />
+      <MarqueeSelect />
       <UnderlayLayer />
     </>
   )
@@ -420,6 +531,31 @@ function AlignOverlay() {
       {reference && line(reference, '#2563eb', 4)}
       {hover && line(hover, '#f97316', 3)}
     </group>
+  )
+}
+
+const useMarquee = create<{
+  box: { x0: number; y0: number; x1: number; y1: number } | null
+  set: (box: { x0: number; y0: number; x1: number; y1: number } | null) => void
+}>((set) => ({ box: null, set: (box) => set({ box }) }))
+
+/** The selection frame: solid when dragging to the right (window), dashed to the left (crossing). */
+function MarqueeRect() {
+  const box = useMarquee((s) => s.box)
+  if (!box) return null
+  const crossing = box.x1 < box.x0
+  return (
+    <div
+      className="pointer-events-none absolute z-30"
+      style={{
+        left: Math.min(box.x0, box.x1),
+        top: Math.min(box.y0, box.y1),
+        width: Math.abs(box.x1 - box.x0),
+        height: Math.abs(box.y1 - box.y0),
+        border: `1.5px ${crossing ? 'dashed' : 'solid'} #2563eb`,
+        background: crossing ? 'rgba(34,197,94,0.08)' : 'rgba(37,99,235,0.08)',
+      }}
+    />
   )
 }
 
@@ -478,6 +614,7 @@ export function Viewport() {
     >
       <LevelsBar />
       <CalibrateDialog />
+      <MarqueeRect />
       <Canvas
         camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
         gl={{ antialias: true, alpha: false }}
@@ -611,8 +748,8 @@ function ViewportHints() {
         return 'Clique em um elemento para apagar'
       default:
         return plan
-          ? 'Planta baixa · Clique para selecionar · Ctrl+clique: vários · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
-          : 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
+          ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
+          : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
   }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, underlayFirst])
 
