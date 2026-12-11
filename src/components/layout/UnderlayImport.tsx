@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useEditorStore } from '@/store/editorStore'
 import { detectPdfScale, openPdf, readImage, renderPdfPage, scaleLabel, type RenderedPage } from '@/utils/pdf'
-import { saveUnderlayImage } from '@/services/underlayImages'
+import { saveUnderlayImage, saveUnderlayVectors } from '@/services/underlayImages'
 import { createId } from '@/utils/id'
 import { startUnderlayTool } from '@/modules/underlay/tools'
 import type { Vec2 } from '@/types'
@@ -90,18 +90,24 @@ export function UnderlayImportButton() {
               : 20
       const key = createId('img')
       await saveUnderlayImage(key, img.blob)
+      let vectorKey: string | undefined
+      if (img.vectors) {
+        vectorKey = createId('vec')
+        await saveUnderlayVectors(vectorKey, img.vectors.positions, img.vectors.colors)
+      }
       const baseName = pending.file.name.replace(/\.[^.]+$/, '')
       s.addUnderlay({
         id: createId('base'),
         name: pending.pages > 1 ? `${baseName} · pág. ${page}` : baseName,
         levelId: s.activeLevelId ?? s.levels[0].id,
         imageKey: key,
+        vectorKey,
         pixelWidth: img.width,
         pixelHeight: img.height,
         metersPerPixel: realWidth / img.width,
         position: landingPoint(),
         rotation: 0,
-        opacity: 0.6,
+        opacity: img.vectors ? 0.85 : 0.6,
         visible: true,
       })
       setPending(null)

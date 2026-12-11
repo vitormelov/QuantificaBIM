@@ -79,6 +79,10 @@ export interface Underlay {
   name: string
   levelId: string
   imageKey: string
+  /** Lines read from the PDF (vector, crisp at any zoom), stored like the image */
+  vectorKey?: string
+  /** Draw every line black instead of the PDF's colors */
+  monochrome?: boolean
   /** Image size in pixels */
   pixelWidth: number
   pixelHeight: number

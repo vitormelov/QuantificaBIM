@@ -27,8 +27,11 @@ export function UnderlayCard() {
         <input value={u.name} onChange={(e) => update(u.id, { name: e.target.value })} className={`${input} font-semibold`} />
       </div>
       <p className="text-xs text-[var(--color-text-muted)]">
-        Tamanho real: {formatNumber(w)} × {formatNumber(h)} m. Fica de fundo para desenhar por cima: os cliques
-        passam por ela.
+        Tamanho real: {formatNumber(w)} × {formatNumber(h)} m.{' '}
+        {u.vectorKey
+          ? 'As linhas foram lidas do PDF (vetoriais): ficam nítidas em qualquer zoom.'
+          : 'Imagem (sem linhas vetoriais).'}{' '}
+        Fica de fundo para desenhar por cima: os cliques passam por ela.
       </p>
 
       <div className="grid grid-cols-2 gap-2">
@@ -52,6 +55,13 @@ export function UnderlayCard() {
           className="mt-1 w-full"
         />
       </label>
+
+      {u.vectorKey && (
+        <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
+          <input type="checkbox" checked={!!u.monochrome} onChange={(e) => update(u.id, { monochrome: e.target.checked })} />
+          Linhas pretas (ignorar as cores do PDF)
+        </label>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-xs font-medium text-[var(--color-text-muted)]">

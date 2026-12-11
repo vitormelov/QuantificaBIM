@@ -48,3 +48,38 @@ export async function deleteUnderlayImage(key: string): Promise<void> {
   db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key)
   cache.delete(key)
 }
+
+/** Lines of a vector base: [count][x1,y1,x2,y2 floats…][r,g,b bytes…]. */
+export async function saveUnderlayVectors(key: string, positions: Float32Array, colors: Uint8Array) {
+  const head = new Uint32Array([positions.length / 4])
+  const blob = new Blob([head, positions as BlobPart, colors as BlobPart])
+  const db = await open()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).put(blob, key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+  vectorCache.set(key, { positions, colors })
+}
+
+const vectorCache = new Map<string, { positions: Float32Array; colors: Uint8Array }>()
+
+export async function loadUnderlayVectors(key: string) {
+  const hit = vectorCache.get(key)
+  if (hit) return hit
+  const db = await open()
+  const blob = await new Promise<Blob | undefined>((resolve, reject) => {
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key)
+    req.onsuccess = () => resolve(req.result as Blob | undefined)
+    req.onerror = () => reject(req.error)
+  })
+  if (!blob) return null
+  const buf = await blob.arrayBuffer()
+  const n = new Uint32Array(buf, 0, 1)[0]
+  const positions = new Float32Array(buf.slice(4, 4 + n * 16))
+  const colors = new Uint8Array(buf.slice(4 + n * 16, 4 + n * 16 + n * 3))
+  const v = { positions, colors }
+  vectorCache.set(key, v)
+  return v
+}
