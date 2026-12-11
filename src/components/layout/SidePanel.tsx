@@ -24,7 +24,7 @@ import {
   repeatPile,
 } from '@/modules/structure/pile'
 import { PILE_DIAMETERS } from '@/data/costCatalog'
-import { columnMeasures } from '@/modules/structure/column'
+import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, type ColumnFinish } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
@@ -222,6 +222,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'site' && <TapumeSides site={element} />}
       {element.type === 'footing' && <BlockPiles footing={element} elements={elements} />}
       {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
+      {element.type === 'column' && <ColumnFinishes column={element} elements={elements} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -472,6 +473,49 @@ function PileEditor({ pile, elements }: { pile: ElementRecord; elements: Element
   )
 }
 
+function ColumnFinishes({ column, elements }: { column: ElementRecord; elements: ElementRecord[] }) {
+  const updateElementProps = useEditorStore((s) => s.updateElementProps)
+  const m = columnMeasures(column, elements)
+  const layers = m.finishes
+  const set = (next: ColumnFinish[]) =>
+    updateElementProps(column.id, { finishes: COLUMN_FINISHES.map((f) => f.id).filter((id) => next.includes(id)) })
+  const toggle = (id: ColumnFinish) => set(layers.includes(id) ? layers.filter((l) => l !== id) : [...layers, id])
+  const same = (a: ColumnFinish[]) => a.length === layers.length && a.every((l) => layers.includes(l))
+
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Revestimento</p>
+      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        Aplicado nas faces expostas: {formatArea(m.finishArea)}. Sem reboco, a pintura é acrílica direto no concreto, com selador.
+      </p>
+      <div className="mb-2 flex flex-wrap gap-1">
+        {FINISH_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => set(p.layers)}
+            className={`rounded-full border px-2 py-0.5 text-[11px] ${
+              same(p.layers)
+                ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+        {COLUMN_FINISHES.map((f) => (
+          <label key={f.id} className="flex items-center gap-2 text-xs text-[var(--color-text)]">
+            <input type="checkbox" checked={layers.includes(f.id)} onChange={() => toggle(f.id)} />
+            {f.label}
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function FootingColumnLink({ footing, elements }: { footing: ElementRecord; elements: ElementRecord[] }) {
   const candidates = columnCandidates(footing, elements)
   const current = String(footing.props.columnId ?? '')
@@ -688,8 +732,17 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
   if (element.type === 'column') {
     const m = columnMeasures(element, elements)
     return [
-      { label: 'Seção', value: `${formatNumber(m.width)} × ${formatNumber(m.depth)} m` },
+      {
+        label: 'Seção',
+        value: m.circular ? `Ø ${formatNumber(m.diameter)} m` : `${formatNumber(m.width)} × ${formatNumber(m.depth)} m`,
+      },
       { label: 'Altura', value: formatLength(m.height) },
+      ...(m.inclination > 0.05
+        ? [
+            { label: 'Inclinação', value: `${formatNumber(m.inclination, 1)}°` },
+            { label: 'Comprimento inclinado', value: formatLength(m.length) },
+          ]
+        : []),
       ...(m.arranque > 0
         ? [
             { label: `Arranque até ${m.footing?.name ?? 'a sapata'}`, value: formatLength(m.arranque) },
@@ -699,6 +752,7 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
       { label: 'Forma', value: formatArea(m.form) },
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+      ...(m.finishes.length ? [{ label: 'Revestimento', value: formatArea(m.finishArea) }] : []),
     ]
   }
   if (element.type === 'beam') {

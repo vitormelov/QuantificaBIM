@@ -11,6 +11,7 @@ export const CODES = {
   formFoundation: '05.002.001',
   formFrame: '05.002.010',
   formSlab: '05.002.020',
+  formTube: '05.002.030',
   shoring: '05.004.001',
   precastSlab: '05.005.001',
   ribbedForm: '05.006.001',
@@ -80,6 +81,10 @@ export function linkedColumn(footing: ElementRecord, elements: ElementRecord[]):
 
 /** A column's footprint along the world X and Z axes, honoring its 90° rotation. */
 export function columnFootprint(column: ElementRecord): [number, number] {
+  if (column.props.section === 'circular') {
+    const d = Number(column.props.diameter ?? 0.3)
+    return [d, d]
+  }
   const b = Number(column.props.width ?? 0.15)
   const h = Number(column.props.depth ?? 0.3)
   return column.props.rotation === '90' ? [h, b] : [b, h]

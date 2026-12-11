@@ -83,6 +83,9 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.010', description: 'Mobilização e desmobilização de perfuratriz hélice contínua', unit: 'un', type: 'equipamento', price: 9500.0 },
   { code: 'EQ.011', description: 'Serviço de bomba de concreto', unit: 'm³', type: 'equipamento', price: 38.0 },
   { code: 'MA.080', description: 'Espaçador circular plástico (rolete) para estaca', unit: 'un', type: 'material', price: 2.5 },
+  { code: 'MA.081', description: 'Textura acrílica', unit: 'kg', type: 'material', price: 6.5 },
+  { code: 'MA.082', description: 'Tinta acrílica fosca', unit: 'l', type: 'material', price: 18.0 },
+  { code: 'MA.083', description: 'Forma tubular de papelão para pilar circular', unit: 'm²', type: 'material', price: 45.0 },
 ]
 
 /** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
@@ -213,6 +216,20 @@ export const COMPOSICOES: Composicao[] = [
     items: [c('MA.031', 0.28), c('MO.005', 0.42), c('MO.002', 0.05)],
   },
   {
+    code: '09.001.020',
+    description: 'Pintura acrílica duas demãos direto no concreto, com selador',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.032', 0.12), c('MA.082', 0.3), c('MO.005', 0.4), c('MO.002', 0.05)],
+  },
+  {
+    code: '09.004.001',
+    description: 'Textura acrílica aplicada com rolo/desempenadeira, com selador',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.032', 0.12), c('MA.081', 1.5), c('MO.005', 0.35), c('MO.002', 0.1)],
+  },
+  {
     code: '09.003.001',
     description: 'Limpeza e aplicação de hidrofugante em alvenaria aparente',
     origin: ORIGIN,
@@ -304,6 +321,13 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('MA.062', 0.4), c('MA.063', 2.5), c('MA.064', 0.2), c('MA.065', 0.03), c('MO.003', 1.3), c('MO.002', 0.35)],
+  },
+  {
+    code: '05.002.030',
+    description: 'Forma tubular de papelão para pilar circular, inclusive escoramento',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.083', 1.05), c('MA.063', 0.8), c('MO.003', 0.4), c('MO.002', 0.2)],
   },
   {
     code: '05.002.020',
