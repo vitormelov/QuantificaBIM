@@ -3,6 +3,7 @@ import type { EditorState } from '@/store/editorStore'
 import type { Vec2 } from '@/types'
 import { edgesOf } from '@/modules/align'
 import { getCachedVectors } from '@/services/underlayImages'
+import { columnHeight } from '@/modules/structure/column'
 
 /**
  * Snap references of the active level, like Revit's: every corner of a column, beam, wall,
@@ -21,7 +22,7 @@ export function sceneSnapCandidates(state: Pick<EditorState, 'levels' | 'activeL
     let heights: number[]
     switch (el.type) {
       case 'column':
-        heights = [y, y + Number(p.height ?? 3)]
+        heights = [y, y + columnHeight(el, state.levels)]
         break
       case 'wall':
         heights = [y, y + Number(p.height ?? 2.8)]

@@ -5,7 +5,7 @@ import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { distance2 } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
 import { IDENTITY_TRANSFORM } from '@/types'
-import type { ElementRecord, QuantityLineItem, Vec2 } from '@/types'
+import type { ElementRecord, Level, QuantityLineItem, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
@@ -117,7 +117,12 @@ export interface ColumnProps {
   width: number
   depth: number
   diameter: number
+  /** Vertical height actually used (fixed, or resolved up to the next level) */
   height: number
+  /** 'altura': fixed height · 'pavimento': up to the next level, plus topOffset */
+  topMode: 'altura' | 'pavimento'
+  /** Top relative to the next level's floor (m): +0.10 is 10 cm above, −0.10 below */
+  topOffset: number
   rotation: string
   /** Inclination: horizontal offset of the top relative to the base (m) */
   topOffsetX: number
@@ -128,6 +133,21 @@ export interface ColumnProps {
   color: string
 }
 
+/**
+ * Height of a column: fixed, or (like Revit's "top constraint") from its base up to the
+ * next level's floor, shifted by topOffset.
+ */
+export function columnHeight(el: ElementRecord, levels: Level[] = useEditorStore.getState().levels): number {
+  const p = el.props
+  if (p.topMode !== 'pavimento') return Number(p.height ?? 3)
+  const own = levels.find((l) => l.id === el.placement.levelId)
+  if (!own) return Number(p.height ?? 3)
+  const next = levels.filter((l) => l.elevation > own.elevation + 1e-6).sort((a, b) => a.elevation - b.elevation)[0]
+  const top = (next ? next.elevation : own.elevation + own.height) + Number(p.topOffset ?? 0)
+  const base = own.elevation + Number(el.placement.offset ?? 0)
+  return Math.max(0.1, top - base)
+}
+
 export function getColumnProps(el: ElementRecord): ColumnProps {
   const p = el.props
   return {
@@ -136,7 +156,9 @@ export function getColumnProps(el: ElementRecord): ColumnProps {
     width: Number(p.width ?? 0.15),
     depth: Number(p.depth ?? 0.3),
     diameter: Number(p.diameter ?? 0.3),
-    height: Number(p.height ?? 3),
+    height: columnHeight(el),
+    topMode: p.topMode === 'pavimento' ? 'pavimento' : 'altura',
+    topOffset: Number(p.topOffset ?? 0),
     rotation: String(p.rotation ?? '0'),
     topOffsetX: Number(p.topOffsetX ?? 0),
     topOffsetY: Number(p.topOffsetY ?? 0),
@@ -259,6 +281,8 @@ function FinishShell({
 function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const elements = useEditorStore((s) => s.elements)
+  // Columns that go up to the next level follow changes in the levels' heights.
+  useEditorStore((s) => s.levels)
   const m = columnMeasures(element, elements)
   const [x, z] = m.position
   const turned = m.rotation === '90'
@@ -338,6 +362,9 @@ export const columnModule: ElementModule = {
     depth: 0.3,
     diameter: 0.3,
     height: 3,
+    // Old columns (no topMode saved) keep their fixed height; new ones get 'pavimento'.
+    topMode: 'altura',
+    topOffset: 0,
     rotation: '0',
     topOffsetX: 0,
     topOffsetY: 0,
@@ -403,7 +430,35 @@ export const columnModule: ElementModule = {
     { key: 'width', label: 'Seção b', type: 'number', unit: 'm', min: 0.12, max: 1.5, step: 0.01, showIf: isRect },
     { key: 'depth', label: 'Seção h', type: 'number', unit: 'm', min: 0.12, max: 1.5, step: 0.01, showIf: isRect },
     { key: 'diameter', label: 'Diâmetro', type: 'number', unit: 'm', min: 0.15, max: 1.5, step: 0.05, showIf: isCircular },
-    { key: 'height', label: 'Altura (vertical)', type: 'number', unit: 'm', min: 1, max: 10, step: 0.05 },
+    {
+      key: 'topMode',
+      label: 'Topo do pilar',
+      type: 'select',
+      options: [
+        { value: 'pavimento', label: 'Até o próximo pavimento' },
+        { value: 'altura', label: 'Altura fixa' },
+      ],
+    },
+    {
+      key: 'topOffset',
+      label: 'Topo em relação ao pavimento de cima (+ acima / − abaixo)',
+      type: 'number',
+      unit: 'm',
+      min: -5,
+      max: 5,
+      step: 0.01,
+      showIf: (el) => el.props.topMode === 'pavimento',
+    },
+    {
+      key: 'height',
+      label: 'Altura (vertical)',
+      type: 'number',
+      unit: 'm',
+      min: 0.1,
+      max: 10,
+      step: 0.05,
+      showIf: (el) => el.props.topMode !== 'pavimento',
+    },
     {
       key: 'rotation',
       label: 'Orientação',
@@ -438,7 +493,7 @@ export const columnModule: ElementModule = {
           columnModule.create({
             name: columnModule.defaultName(nextIndex('column')),
             // Full story height by default: from this level up to the next one.
-            props: { position: event.snapped, height: activeLevelHeight() },
+            props: { position: event.snapped, height: activeLevelHeight(), topMode: 'pavimento', topOffset: 0 },
           }),
         )
         // Placed over a free footing: connect them (the footing centers under the column).
