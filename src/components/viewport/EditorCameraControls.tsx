@@ -52,7 +52,8 @@ export function EditorCameraControls() {
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.08}
+      dampingFactor={0.1}
+      zoomToCursor
       rotateSpeed={0.55}
       zoomSpeed={0.9}
       panSpeed={0.8}

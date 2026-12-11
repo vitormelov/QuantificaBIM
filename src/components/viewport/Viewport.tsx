@@ -2,9 +2,9 @@ import { useCallback, useMemo } from 'react'
 import { Canvas, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
-import { snapToScene, snapWorldToGrid, getSnapStep } from '@/engine/snap'
+import { snapToScene, snapWorldToGrid } from '@/engine/snap'
 import { getSnapCandidates, useEditorStore } from '@/store/editorStore'
-import { DotGrid, CameraDistanceTracker } from '@/components/viewport/DotGrid'
+import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
 import { DraftPreview } from '@/components/viewport/DraftPreview'
@@ -330,7 +330,6 @@ function SceneContent() {
       <directionalLight position={[-10, 8, -6]} intensity={0.25} />
       <hemisphereLight args={['#ffffff', '#e5e7eb', 0.4]} />
 
-      <DotGrid />
       <LevelPlanes />
       <CameraDistanceTracker />
       <SnapTracker />
@@ -456,7 +455,6 @@ function ViewportHints() {
   const saveStatus = useEditorStore((s) => s.saveStatus)
   const snapCursor = useEditorStore((s) => s.snapCursor)
   const snapKind = useEditorStore((s) => s.snapKind)
-  const cameraDistance = useEditorStore((s) => s.cameraDistance)
   const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
 
@@ -558,7 +556,7 @@ function ViewportHints() {
               ? 'encaixe no vértice'
               : snapKind === 'edge'
                 ? 'encaixe na parede'
-                : `grade ${formatNumber(getSnapStep(cameraDistance))} m`}
+                : 'livre (1 cm)'}
           </span>
         )}
       </div>

@@ -5,11 +5,14 @@ export interface SnapOptions {
   cameraDistance?: number
 }
 
-/** LOD-aware snap: 1m far, 0.5m mid, 0.25m close */
-export function getSnapStep(cameraDistance: number, baseStep = 1): number {
-  if (cameraDistance < 8) return baseStep * 0.25
-  if (cameraDistance < 20) return baseStep * 0.5
-  return baseStep
+/**
+ * Free movement like Revit: the cursor follows the mouse, rounded to 1 cm. Precision comes
+ * from snapping to references (corners, wall axes, columns), not from a coarse grid.
+ */
+export const FREE_STEP = 0.01
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function getSnapStep(_cameraDistance: number, _baseStep = 1): number {
+  return FREE_STEP
 }
 
 export function snapValue(value: number, step: number): number {
