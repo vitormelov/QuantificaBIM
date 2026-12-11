@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { rotateSelection90 } from '@/modules/structure/connections'
+import { copyToClipboard, getClipboard, startCopyPlacement } from '@/modules/copy'
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -30,6 +31,26 @@ export function useEditorShortcuts() {
       if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
         e.preventDefault()
         store.redo()
+        return
+      }
+      // Copies: Ctrl+D places copies of the selection by clicking; Ctrl+C / Ctrl+V the same in two steps.
+      if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        if (store.selectedIds.length) startCopyPlacement(store.selectedIds)
+        return
+      }
+      if (mod && e.key.toLowerCase() === 'c') {
+        if (store.selectedIds.length && copyToClipboard(store.selectedIds)) {
+          store.notify('Copiado · Ctrl+V e clique onde quer as cópias')
+        }
+        return
+      }
+      if (mod && e.key.toLowerCase() === 'v') {
+        const clip = getClipboard()
+        if (clip) {
+          e.preventDefault()
+          startCopyPlacement(clip.ids)
+        }
         return
       }
       if (mod) return

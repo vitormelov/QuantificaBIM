@@ -10,6 +10,7 @@ import { slabModule } from '@/modules/structure/slab'
 import { pileModule } from '@/modules/structure/pile'
 import { siteModule } from '@/modules/site'
 import { registerBudgetRules } from '@/modules/rules'
+import { copyTool } from '@/modules/copy'
 import type { ToolDefinition } from '@/engine/types'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { segmentCoveredByWall } from '@/geometry/wall'
@@ -138,6 +139,7 @@ export function registerAllModules() {
   for (const tool of builtinTools) {
     registry.registerTool(tool)
   }
+  registry.registerTool(copyTool)
   registered = true
 }
 

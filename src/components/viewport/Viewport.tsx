@@ -13,7 +13,8 @@ import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
-import { anchorOf, applyMove, isMovable, planMove } from '@/modules/structure/connections'
+import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
+import { copySet, getClipboard } from '@/modules/copy'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
@@ -32,6 +33,7 @@ const DRAW_TOOLS = new Set([
   'slab.draw',
   'site.rect',
   'site.draw',
+  'copy.place',
 ])
 /** Tools that act on the clicked element */
 const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete'])
@@ -342,7 +344,52 @@ function SceneContent() {
       </mesh>
 
       <group onPointerDown={onElementPointerDown}>{renderables}</group>
+      <CopyPreview />
     </>
+  )
+}
+
+const noop = () => {}
+
+/** Copy tool: translucent copies following the cursor. */
+function CopyPreview() {
+  const activeToolId = useEditorStore((s) => s.activeToolId)
+  const snapCursor = useEditorStore((s) => s.snapCursor)
+  const elements = useEditorStore((s) => s.elements)
+  const preview = useMemo(() => {
+    if (activeToolId !== 'copy.place' || !snapCursor) return []
+    const clip = getClipboard()
+    if (!clip) return []
+    const dx = snapCursor[0] - clip.anchor[0]
+    const dz = snapCursor[1] - clip.anchor[1]
+    const set = copySet(clip.ids, elements)
+    const copied = new Set(set.map((e) => e.id))
+    return set.map((el) => ({
+      ...el,
+      id: `${el.id}__copy`,
+      props: el.relations.hostId && el.type !== 'pile' ? el.props : { ...el.props, ...translateProps(el, dx, dz) },
+      // Openings point at the previewed wall; piles keep their block if it isn't copied.
+      relations:
+        el.relations.hostId && (el.type !== 'pile' || clip.ids.length === 0 || copied.has(el.relations.hostId))
+          ? { ...el.relations, hostId: `${el.relations.hostId}__copy` }
+          : el.relations,
+    }))
+  }, [activeToolId, snapCursor, elements])
+  if (!preview.length) return null
+  // Previews are looked up by id (hosted openings find their previewed wall).
+  return (
+    <PreviewElements list={preview} />
+  )
+}
+
+function PreviewElements({ list }: { list: ElementRecord[] }) {
+  return (
+    <group raycast={() => null}>
+      {list.map((el) => {
+        const Render = registry.get(el.type)?.Render
+        return Render ? <Render key={el.id} element={el} selected={false} ghost onSelect={noop} /> : null
+      })}
+    </group>
   )
 }
 
@@ -457,6 +504,8 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique nos cantos do terreno. Feche no primeiro ponto.'
           : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+      case 'copy.place':
+        return 'Clique onde quer cada cópia (encaixa na grade e nos cantos) · Esc termina'
       case 'measure':
         return measureDistance != null
           ? `Distância: ${formatLength(measureDistance)} · clique para medir de novo`

@@ -1,10 +1,14 @@
+import { useState } from 'react'
 import type { ElementRecord } from '@/types'
+import { NumberField } from '@/components/ui/fields'
+import { copySet, repeatCopies, startCopyPlacement } from '@/modules/copy'
 import { useEditorStore } from '@/store/editorStore'
 import {
   addBeamsBetween,
   addFootingsUnder,
   addSlabOver,
   connectionsOf,
+  isMovable,
 } from '@/modules/structure/connections'
 
 const STRUCTURAL = new Set(['column', 'beam', 'slab', 'footing'])
@@ -110,6 +114,55 @@ export function ColumnsBatchCard({ selected }: { selected: ElementRecord[] }) {
           Fundação sob cada pilar
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Copies of the selection: by clicking, or repeated in a line. */
+export function CopiesCard({ ids }: { ids: string[] }) {
+  const elements = useEditorStore((s) => s.elements)
+  const [count, setCount] = useState(3)
+  const [step, setStep] = useState<[number, number]>([3, 0])
+  const movable = ids.filter((id) => {
+    const el = elements.find((e) => e.id === id)
+    return el ? isMovable(el) : false
+  })
+  if (!movable.length) return null
+  const attached = copySet(movable, elements).length - movable.length
+  return (
+    <div className={card}>
+      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Cópias</p>
+      <p className={hint}>
+        {attached > 0
+          ? `Cada cópia leva junto ${attached} peça(s) conectada(s) (fundação, estacas, portas…).`
+          : 'Crie quantas cópias quiser.'}{' '}
+        Atalhos: Ctrl+D, ou Ctrl+C e Ctrl+V.
+      </p>
+      <button
+        type="button"
+        onClick={() => startCopyPlacement(movable)}
+        className="mb-2 w-full rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+      >
+        Copiar e clicar onde colocar
+      </button>
+      <p className="mb-1 text-[11px] font-medium text-[var(--color-text-muted)]">Ou repetir em linha</p>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-[11px] text-[var(--color-text-muted)]">
+          Cópias
+          <NumberField value={count} min={1} max={100} step={1} onCommit={(n) => setCount(Math.round(n))} />
+        </label>
+        <label className="text-[11px] text-[var(--color-text-muted)]">
+          Passo X (m)
+          <NumberField value={step[0]} min={-100} max={100} step={0.05} onCommit={(v) => setStep([v, step[1]])} />
+        </label>
+        <label className="text-[11px] text-[var(--color-text-muted)]">
+          Passo Y (m)
+          <NumberField value={step[1]} min={-100} max={100} step={0.05} onCommit={(v) => setStep([step[0], v])} />
+        </label>
+      </div>
+      <button type="button" className={`${action} mt-2 w-full`} onClick={() => repeatCopies(movable, count, step)}>
+        Criar {count} cópia{count > 1 ? 's' : ''} em linha
+      </button>
     </div>
   )
 }
