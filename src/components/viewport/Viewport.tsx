@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { Canvas, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
@@ -15,6 +15,8 @@ import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
 import { copySet, getClipboard } from '@/modules/copy'
+import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
+import { Line } from '@react-three/drei'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
@@ -36,7 +38,7 @@ const DRAW_TOOLS = new Set([
   'copy.place',
 ])
 /** Tools that act on the clicked element */
-const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete'])
+const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete', 'align'])
 
 /** Ignore the duplicate event R3F can fire right after a handled click. */
 let lastDispatchAt = 0
@@ -344,7 +346,57 @@ function SceneContent() {
 
       <group onPointerDown={onElementPointerDown}>{renderables}</group>
       <CopyPreview />
+      <AlignOverlay />
     </>
+  )
+}
+
+/** Align tool: highlights the face under the cursor and the chosen reference. */
+function AlignOverlay() {
+  const activeToolId = useEditorStore((s) => s.activeToolId)
+  const levels = useEditorStore((s) => s.levels)
+  const activeLevelId = useEditorStore((s) => s.activeLevelId)
+  const reference = useAlignStore((s) => s.reference)
+  const hover = useAlignStore((s) => s.hover)
+  const three = useThree()
+  const active = activeToolId === 'align'
+  const level = levels.find((l) => l.id === activeLevelId) ?? levels[0]
+  const y = (level?.elevation ?? 0) + (level?.height ?? 3) + 0.02
+
+  useEffect(() => {
+    if (!active) return
+    const el = three.gl.domElement
+    const onMove = (ev: PointerEvent) => {
+      const st = three.get()
+      const rect = st.gl.domElement.getBoundingClientRect()
+      setAlignView({ project: screenProjector(st.camera, rect), rect })
+      hoverAt([ev.clientX - rect.left, ev.clientY - rect.top])
+    }
+    el.addEventListener('pointermove', onMove)
+    return () => el.removeEventListener('pointermove', onMove)
+  }, [active, three, level])
+
+  if (!active) return null
+  // Drawn at the base and at the top of the story so it reads in plan and in 3D.
+  const line = (e: Edge, color: string, width: number) =>
+    [level?.elevation ?? 0, y].map((h) => (
+      <Line
+        key={`${color}${h}`}
+        points={[[e.a[0], h + 0.01, e.a[1]], [e.b[0], h + 0.01, e.b[1]]]}
+        color={color}
+        lineWidth={width}
+        depthTest={false}
+        renderOrder={5}
+        dashed={color !== '#2563eb'}
+        dashSize={0.1}
+        gapSize={0.06}
+      />
+    ))
+  return (
+    <group raycast={() => null}>
+      {reference && line(reference, '#2563eb', 4)}
+      {hover && line(hover, '#f97316', 3)}
+    </group>
   )
 }
 
@@ -457,6 +509,10 @@ function ViewportHints() {
   const snapKind = useEditorStore((s) => s.snapKind)
   const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
+  const alignRef = useAlignStore((s) => s.reference)
+  const alignHint = alignRef
+    ? 'Agora clique na face (paralela) do elemento que deve encostar na referência · Esc cancela'
+    : 'Alinhar: clique na face de referência (ex.: borda do pilar) · atalho AA'
 
   const tip = useMemo(() => {
     switch (activeToolId) {
@@ -502,6 +558,8 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique nos cantos do terreno. Feche no primeiro ponto.'
           : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+      case 'align':
+        return alignHint
       case 'copy.place':
         return 'Clique onde quer cada cópia (encaixa na grade e nos cantos) · Esc termina'
       case 'measure':
@@ -513,7 +571,7 @@ function ViewportHints() {
       default:
         return 'Clique para selecionar · Ctrl+clique: vários · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint])
 
   const saveLabel =
     saveStatus === 'saving'

@@ -56,9 +56,9 @@ export function CameraDistanceTracker() {
   useFrame(() => {
     // Distance to the orbit target (not the origin) so snap LOD follows panning.
     const d = camera.position.distanceTo(controls?.target ?? origin)
-    const step = getSnapStep(d, 1)
-    if (step !== lastStep.current) {
-      lastStep.current = step
+    // Only publish meaningful changes (pick tolerances scale with it).
+    if (Math.abs(d - lastStep.current) > lastStep.current * 0.05) {
+      lastStep.current = d
       setCameraDistance(d)
     }
   })

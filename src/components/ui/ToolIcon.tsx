@@ -152,6 +152,15 @@ export function IconMeasure(props: IconProps) {
   )
 }
 
+export function IconAlign(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 4v16" />
+      <path d="M8 7h10v4H8zM8 14h6v4H8z" />
+    </svg>
+  )
+}
+
 export function IconEdit(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -183,6 +192,7 @@ const MAP = {
   footing: IconFooting,
   column: IconColumn,
   pile: IconPile,
+  align: IconAlign,
   beam: IconBeam,
   slab: IconSlab,
   site: IconSite,

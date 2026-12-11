@@ -4,6 +4,8 @@ import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { rotateSelection90 } from '@/modules/structure/connections'
 import { copyToClipboard, getClipboard, startCopyPlacement } from '@/modules/copy'
 
+let lastA = 0
+
 export function useEditorShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -80,6 +82,16 @@ export function useEditorShortcuts() {
           e.preventDefault()
           if (rotateSelection90(store.selectedIds)) store.notify('Girado 90°')
         }
+        return
+      }
+      // AA (like Revit's AL): Alinhar
+      if (e.key.toLowerCase() === 'a') {
+        const now = performance.now()
+        if (now - lastA < 600) {
+          lastA = 0
+          store.setActiveTool('align')
+          store.notify('Alinhar: clique na face de referência, depois na face que deve encostar nela')
+        } else lastA = now
         return
       }
       if (e.key.toLowerCase() === 'f') {
