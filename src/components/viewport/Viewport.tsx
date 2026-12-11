@@ -6,6 +6,7 @@ import { registry } from '@/engine/registry'
 import { snapToScene, snapWorldToGrid } from '@/engine/snap'
 import { useEditorStore } from '@/store/editorStore'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
+import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
@@ -77,16 +78,18 @@ function snapFromClick(three: RootState, nativeEvent: MouseEvent): Vec2 | null {
   const level = store.levels.find((l) => l.id === store.activeLevelId) ?? store.levels[0]
   clickPlane.constant = -(level?.elevation ?? 0)
   if (!clickRaycaster.ray.intersectPlane(clickPlane, clickHit)) return null
-  const snap = snapToScene(
+  const project = screenProjector(three.camera, rect)
+  const raw = snapToScene(
     [clickHit.x, clickHit.y, clickHit.z],
     store.cameraDistance,
     sceneSnapCandidates(store),
     {
       cursor: [nativeEvent.clientX - rect.left, nativeEvent.clientY - rect.top],
-      project: screenProjector(three.camera, rect),
+      project,
     },
     underlaySnapper(store),
   )
+  const snap = lockToAxis(raw, axisReference(), level?.elevation ?? 0, project)
   store.setSnapCursor(snap.point, snap.kind)
   return snap.point
 }
@@ -326,7 +329,12 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     const rect = three.gl.domElement.getBoundingClientRect()
     const project = screenProjector(three.camera, rect)
     const cursor = project(target) ?? [ev.clientX - rect.left, ev.clientY - rect.top]
-    const snap = snapToScene(target, s.cameraDistance, candidates, { cursor, project }, underlaySnapper(s))
+    const snap = lockToAxis(
+      snapToScene(target, s.cameraDistance, candidates, { cursor, project }, underlaySnapper(s)),
+      anchor,
+      y,
+      project,
+    )
     const d: Vec2 = [snap.point[0] - anchor[0], snap.point[1] - anchor[1]]
     if (Math.abs(d[0] - last[0]) < 1e-9 && Math.abs(d[1] - last[1]) < 1e-9) return
     last = d
@@ -337,6 +345,7 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     three.gl.domElement.style.cursor = ''
+    useAxisLock.getState().set(null)
     if (!started) return
     markDragEnd()
     if (last[0] !== 0 || last[1] !== 0) {
@@ -483,6 +492,7 @@ function SceneContent() {
       <CopyPreview />
       <AlignOverlay />
       <MarqueeSelect />
+      <AxisGuide />
       <UnderlayLayer />
     </>
   )
@@ -568,6 +578,32 @@ const SNAP_LABEL: Record<string, string> = {
   center: 'centro',
   nearest: 'mais próximo (na borda)',
   grid: 'livre (1 cm)',
+}
+
+/** Alignment line of the axis lock: through the reference, along the locked direction. */
+function AxisGuide() {
+  const lock = useAxisLock((s) => s.lock)
+  const levels = useEditorStore((s) => s.levels)
+  const activeLevelId = useEditorStore((s) => s.activeLevelId)
+  if (!lock) return null
+  const y = (levels.find((l) => l.id === activeLevelId)?.elevation ?? 0) + 0.025
+  const L = 200
+  const [x, z] = lock.ref
+  const pts: [number, number, number][] =
+    lock.axis === 'x' ? [[x - L, y, z], [x + L, y, z]] : [[x, y, z - L], [x, y, z + L]]
+  return (
+    <Line
+      points={pts}
+      color="#0ea5e9"
+      lineWidth={1}
+      dashed
+      dashSize={0.12}
+      gapSize={0.1}
+      depthTest={false}
+      renderOrder={8}
+      raycast={() => null}
+    />
+  )
 }
 
 const noop = () => {}

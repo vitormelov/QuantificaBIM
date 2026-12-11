@@ -5,6 +5,7 @@ import { snapToScene } from '@/engine/snap'
 import { screenProjector } from '@/components/viewport/screen'
 import { useEditorStore } from '@/store/editorStore'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
+import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 
 const SNAP_TOOLS = new Set([
   'floor.draw',
@@ -36,6 +37,7 @@ export function SnapTracker() {
     const store = useEditorStore.getState()
     if (!SNAP_TOOLS.has(store.activeToolId)) {
       if (store.snapCursor !== null) store.setSnapCursor(null)
+      if (useAxisLock.getState().lock) useAxisLock.getState().set(null)
       lastKey.current = ''
       return
     }
@@ -56,12 +58,18 @@ export function SnapTracker() {
       ((pointer.x + 1) / 2) * size.width,
       ((1 - pointer.y) / 2) * size.height,
     ]
-    const snap = snapToScene(
-      [hit.x, hit.y, hit.z],
-      store.cameraDistance,
-      sceneSnapCandidates(store),
-      { cursor, project: screenProjector(camera, size) },
-      underlaySnapper(store),
+    const project = screenProjector(camera, size)
+    const snap = lockToAxis(
+      snapToScene(
+        [hit.x, hit.y, hit.z],
+        store.cameraDistance,
+        sceneSnapCandidates(store),
+        { cursor, project },
+        underlaySnapper(store),
+      ),
+      axisReference(),
+      y,
+      project,
     )
     const key = `${snap.point[0]},${snap.point[1]},${y},${snap.kind}`
     if (key === lastKey.current) return
