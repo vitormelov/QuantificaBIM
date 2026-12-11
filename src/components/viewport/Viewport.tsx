@@ -12,7 +12,8 @@ import { SnapTracker } from '@/components/viewport/SnapTracker'
 import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { LevelsBar } from '@/components/layout/LevelsBar'
 import { screenProjector } from '@/components/viewport/screen'
-import { justDragged } from '@/modules/shared'
+import { justDragged, markDragEnd } from '@/modules/shared'
+import { anchorOf, applyMove, isMovable, planMove } from '@/modules/structure/connections'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
@@ -127,6 +128,107 @@ function hasEditableHitBeyond(e: ThreeEvent<MouseEvent>): boolean {
   })
 }
 
+/**
+ * First editable element under the cursor (ghosts are see-through). A column wins over a
+ * beam or slab touching it at the same spot (in plan the beam covers the column top).
+ */
+function pickElement(e: ThreeEvent<PointerEvent | MouseEvent>, store: ReturnType<typeof useEditorStore.getState>) {
+  let first: { id: string; distance: number } | undefined
+  for (const hit of e.intersections) {
+    const hid = elementIdOf(hit.object)
+    const el = hid ? store.elements.find((x) => x.id === hid) : undefined
+    if (!el || !isEditable(el, store)) continue
+    if (!first) first = { id: el.id, distance: hit.distance }
+    if (el.type === 'column' && hit.distance - first.distance < 0.6) return el.id
+    if (hit.distance - first.distance >= 0.6) break
+  }
+  return first?.id
+}
+/** What the last press picked, so the click that follows selects the same element. */
+let preferredPick: { id: string; at: number } | null = null
+
+const dragRaycaster = new THREE.Raycaster()
+const dragNdc = new THREE.Vector2()
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+
+function rayToPlane(three: RootState, ev: { clientX: number; clientY: number }, y: number): Vec2 | null {
+  const rect = three.gl.domElement.getBoundingClientRect()
+  dragNdc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
+  dragRaycaster.setFromCamera(dragNdc, three.camera)
+  dragPlane.constant = -y
+  const hit = new THREE.Vector3()
+  return dragRaycaster.ray.intersectPlane(dragPlane, hit) ? [hit.x, hit.z] : null
+}
+
+/**
+ * Select tool: press on an element and drag to move it (or the whole selection, if it is
+ * part of it). What is connected follows — see planMove. Snaps like drawing does.
+ */
+function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
+  const store = useEditorStore.getState()
+  const el = store.elements.find((e) => e.id === id)
+  if (!el || !isMovable(el)) return
+  const level = store.levels.find((l) => l.id === store.activeLevelId) ?? store.levels[0]
+  const y = level?.elevation ?? 0
+  const start = rayToPlane(three, native, y)
+  const anchor = anchorOf(el)
+  if (!start || !anchor) return
+
+  const before = structuredClone(store.elements)
+  const ids = store.selectedIds.includes(id)
+    ? store.selectedIds.filter((sid) => {
+        const e = before.find((x) => x.id === sid)
+        return e ? isMovable(e) : false
+      })
+    : [id]
+  const plan = planMove(ids, before)
+  // Snap to what stays put (not to the pieces being moved).
+  const candidates = getSnapCandidates({
+    ...store,
+    elements: before.filter((x) => !plan.whole.has(x.id) && !plan.points.some((p) => p.id === x.id)),
+    draftVertices: [],
+  })
+  let started = false
+  let last: Vec2 = [0, 0]
+
+  const onMove = (ev: PointerEvent) => {
+    if (!started) {
+      if (Math.hypot(ev.clientX - native.clientX, ev.clientY - native.clientY) < 5) return
+      started = true
+      if (!useEditorStore.getState().selectedIds.includes(id)) useEditorStore.getState().selectOne(id)
+      three.gl.domElement.style.cursor = 'grabbing'
+    }
+    const hit = rayToPlane(three, ev, y)
+    if (!hit) return
+    const s = useEditorStore.getState()
+    const target: Vec3 = [anchor[0] + hit[0] - start[0], y, anchor[1] + hit[1] - start[1]]
+    const rect = three.gl.domElement.getBoundingClientRect()
+    const project = screenProjector(three.camera, rect)
+    const cursor = project(target) ?? [ev.clientX - rect.left, ev.clientY - rect.top]
+    const snap = snapToScene(target, s.cameraDistance, candidates, { cursor, project })
+    const d: Vec2 = [snap.point[0] - anchor[0], snap.point[1] - anchor[1]]
+    if (Math.abs(d[0] - last[0]) < 1e-9 && Math.abs(d[1] - last[1]) < 1e-9) return
+    last = d
+    s.setSnapCursor(snap.point, snap.kind)
+    s.setElements(applyMove(plan, before, d[0], d[1]), false)
+  }
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    three.gl.domElement.style.cursor = ''
+    if (!started) return
+    markDragEnd()
+    if (last[0] !== 0 || last[1] !== 0) {
+      const s = useEditorStore.getState()
+      s.commitPreview(before)
+      const n = plan.whole.size + new Set(plan.points.map((p) => p.id)).size
+      if (n > ids.length) s.notify(`Movido junto com ${n - ids.length} elemento(s) conectado(s)`)
+    }
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+}
+
 function SceneContent() {
   const elements = useEditorStore((s) => s.elements)
   const selectedIds = useEditorStore((s) => s.selectedIds)
@@ -165,6 +267,8 @@ function SceneContent() {
     const toolId = store.activeToolId
     const mouse = nativeEvent as MouseEvent | undefined
     if (mouse?.shiftKey) return
+    if (justDragged()) return
+    if (preferredPick && performance.now() - preferredPick.at < 1500) id = preferredPick.id
     if (!claimDispatch()) return
 
     if ((DRAW_TOOLS.has(toolId) || ELEMENT_TOOLS.has(toolId)) && worldPoint) {
@@ -173,6 +277,20 @@ function SceneContent() {
     }
     if (mouse?.ctrlKey || mouse?.metaKey) store.toggleSelected(id)
     else store.selectOne(id)
+  }, [getThree])
+
+  const onElementPointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
+    const store = useEditorStore.getState()
+    preferredPick = null
+    if (store.activeToolId !== 'select' || e.nativeEvent.button !== 0 || e.nativeEvent.shiftKey) return
+    const id = pickElement(e, store)
+    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) {
+      preferredPick = id ? { id, at: performance.now() } : null
+      return
+    }
+    preferredPick = id ? { id, at: performance.now() } : null
+    e.stopPropagation()
+    if (id) startMoveDrag(id, e.nativeEvent, getThree())
   }, [getThree])
 
   const levelElevation = useMemo(
@@ -223,7 +341,7 @@ function SceneContent() {
         <meshBasicMaterial visible={false} />
       </mesh>
 
-      <group>{renderables}</group>
+      <group onPointerDown={onElementPointerDown}>{renderables}</group>
     </>
   )
 }

@@ -24,6 +24,7 @@ import {
   repeatPile,
 } from '@/modules/structure/pile'
 import { PILE_DIAMETERS } from '@/data/costCatalog'
+import { ColumnsBatchCard, ConnectionsCard } from '@/components/layout/ConnectionsCard'
 import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
@@ -132,6 +133,8 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
           ))}
         </ul>
         <CostBadge value={costOf(selectedIds)} onClick={onShowCost} />
+        <ColumnsBatchCard selected={selected} />
+        <p className="text-[11px] text-[var(--color-text-muted)]">Arraste qualquer um deles para mover a seleção inteira.</p>
         <button
           type="button"
           onClick={deleteSelected}
@@ -172,6 +175,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       )}
 
       {element.type === 'footing' && <FootingColumnLink footing={element} elements={elements} />}
+      <ConnectionsCard element={element} elements={elements} />
 
       {schema.filter((field) => !field.showIf || field.showIf(element, elements)).map((field) => {
         // Elements saved before a field existed fall back to the module default (not 0).

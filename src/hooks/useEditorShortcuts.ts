@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
+import { rotateSelection90 } from '@/modules/structure/connections'
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -50,6 +51,14 @@ export function useEditorShortcuts() {
         }
         store.setActiveTool('select')
         store.selectOne(null)
+        return
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        // Space: turn the selection 90° (with what is connected to it).
+        if (store.selectedIds.length > 0) {
+          e.preventDefault()
+          if (rotateSelection90(store.selectedIds)) store.notify('Girado 90°')
+        }
         return
       }
       if (e.key.toLowerCase() === 'f') {
