@@ -242,6 +242,7 @@ function SceneContent() {
   const activePackage = useEditorStore((s) => s.activePackage)
   const activeLevel = levels.find((l) => l.id === activeLevelId) ?? levels[0]
   const activeY = activeLevel?.elevation ?? 0
+  const plan = useEditorStore((s) => s.viewMode === 'planta')
   const getThree = useThree((s) => s.get)
 
   const onGroundClick = useCallback((e: ThreeEvent<MouseEvent>) => {
@@ -303,13 +304,29 @@ function SceneContent() {
   )
 
   const renderables = useMemo(() => {
+    const below = levels
+      .filter((l) => l.elevation < activeY - 1e-3)
+      .sort((a, b) => b.elevation - a.elevation)[0]?.id
     return elements.map((el) => {
       if (hiddenTypes.includes(el.type)) return null
       const mod = registry.get(el.type)
       if (!mod) return null
       const Render = mod.Render
+      let underlay = false
+      if (plan) {
+        // Planta baixa of the active level (Revit's floor plan): only this story, cut below
+        // its ceiling. The slab that is this story's floor (roof slab of the story below)
+        // shows as a light reference.
+        const isRoofSlab = el.type === 'slab' && el.props.mode !== 'piso'
+        if (el.placement.levelId === activeLevelId) {
+          if (el.type === 'ceiling' || isRoofSlab) return null
+        } else if (el.placement.levelId === below && isRoofSlab) {
+          underlay = true
+        } else return null
+      }
       // Context, not editable: levels above the active one and the other package's elements.
       const ghost =
+        underlay ||
         (levelElevation.get(el.placement.levelId) ?? 0) > activeY + 1e-3 ||
         (activePackage !== 'orcamento' && mod.package !== activePackage)
       return (
@@ -322,7 +339,7 @@ function SceneContent() {
         />
       )
     })
-  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage])
+  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage, plan, levels, activeLevelId])
 
   return (
     <>
