@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines } from '@/engine/quantify'
 import { distance2 } from '@/geometry/polygon'
@@ -10,7 +9,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { nextIndex } from '@/modules/drawing'
 import {
   activeLevelHeight,
@@ -83,7 +82,7 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
     >
       <boxGeometry args={turned ? [m.depth, h, m.width] : [m.width, h, m.depth]} />
       <meshStandardMaterial key={materialKey(ghost)} color={m.color} roughness={0.85} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }

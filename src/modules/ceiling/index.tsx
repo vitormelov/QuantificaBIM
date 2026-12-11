@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -11,7 +10,7 @@ import { createHorizontalShape } from '@/geometry/shape'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import * as THREE from 'three'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 
 export interface CeilingProps {
   vertices: Vec2[]
@@ -47,7 +46,7 @@ function CeilingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
     >
       <extrudeGeometry args={[shape, { depth: thickness, bevelEnabled: false }]} />
       <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.95} metalness={0} side={THREE.DoubleSide} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }

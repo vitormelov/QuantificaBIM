@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Line, Outlines } from '@react-three/drei'
+import { Line } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
@@ -12,7 +12,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { distance2 } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
 import { PILE_DIAMETERS, pileCode } from '@/data/costCatalog'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
 import { nextIndex } from '@/modules/drawing'
 import {
   CALICE_GAP,
@@ -353,7 +353,7 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
           {solids.map((g, i) => (
             <mesh key={i} geometry={g}>
               {material}
-              {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+              {selected && <SelectionEdges />}
             </mesh>
           ))}
         </group>
@@ -361,7 +361,7 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
           <mesh key={`c${i}`} position={w.pos}>
             <boxGeometry args={w.size} />
             {material}
-            {selected && <Outlines thickness={2} color={SELECTION_COLOR} />}
+            {selected && <SelectionEdges />}
           </mesh>
         ))}
         {m.piles &&
@@ -374,7 +374,7 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
                 roughness={0.95}
                 {...ghostMaterial(ghost)}
               />
-              {selected && <Outlines thickness={2} color={SELECTION_COLOR} />}
+              {selected && <SelectionEdges />}
             </mesh>
           ))}
       </group>

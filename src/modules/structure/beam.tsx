@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -7,7 +6,7 @@ import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { wallCenter, wallLength, wallYaw } from '@/geometry/wall'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import {
   CODES,
@@ -68,7 +67,7 @@ function BeamMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
     >
       <boxGeometry args={[b.width, b.height, length]} />
       <meshStandardMaterial key={materialKey(ghost)} color={b.color} roughness={0.85} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }

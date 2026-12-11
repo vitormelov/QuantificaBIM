@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { formatNumber } from '@/utils/format'
@@ -10,7 +9,7 @@ import { isSelfIntersecting, polygonArea, polygonPerimeter } from '@/geometry/po
 import { createHorizontalShape } from '@/geometry/shape'
 import { defaultPlacement } from '@/utils/levels'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { nextIndex, polygonClick } from '@/modules/drawing'
 import {
   CODES,
@@ -101,7 +100,7 @@ function SlabMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
     >
       <extrudeGeometry args={[createHorizontalShape(vertices), { depth: thickness, bevelEnabled: false }]} />
       <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.9} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }

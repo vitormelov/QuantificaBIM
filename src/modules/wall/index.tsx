@@ -1,5 +1,4 @@
 import { memo, useMemo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -17,7 +16,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 
 const MATERIAL_CODES: Record<string, string> = {
   bloco_ceramico: '04.010.001',
@@ -65,7 +64,7 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
             metalness={0}
             {...ghostMaterial(ghost)}
           />
-          {selected && <Outlines thickness={2.5} color={SELECTION_COLOR} />}
+          {selected && <SelectionEdges />}
         </mesh>
       ))}
     </group>

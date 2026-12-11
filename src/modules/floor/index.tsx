@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Outlines } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -15,7 +14,7 @@ import { nextIndex, polygonClick } from '@/modules/drawing'
 import { createHorizontalShape } from '@/geometry/shape'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
+import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 
 /** Floor finish -> [piso code, rodapé code] */
 const FINISH_CODES: Record<string, [string, string]> = {
@@ -64,7 +63,7 @@ function FloorMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         ]}
       />
       <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.85} metalness={0} {...ghostMaterial(ghost)} />
-      {selected && <Outlines thickness={3} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }

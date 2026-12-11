@@ -1,6 +1,6 @@
 import { memo, useState, type ReactNode } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
-import { Html, Line, Outlines } from '@react-three/drei'
+import { Html, Line } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ElementModule, ElementRenderProps, ToolPointerEvent } from '@/engine/types'
 import { compactLines, lineFromCatalog } from '@/engine/quantify'
@@ -24,7 +24,7 @@ import {
   ghostMaterial,
   markDragEnd,
   materialKey,
-  SELECTION_COLOR,
+  SelectionEdges,
 } from '@/modules/shared'
 
 export interface OpeningProps {
@@ -166,7 +166,7 @@ function Part({
         metalness={metalness}
         {...ghostMaterial(ghost, opacity)}
       />
-      {selected && <Outlines thickness={2} color={SELECTION_COLOR} />}
+      {selected && <SelectionEdges />}
     </mesh>
   )
 }
