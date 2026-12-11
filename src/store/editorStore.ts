@@ -32,6 +32,12 @@ import {
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 export type CameraCommand = { type: 'top' | 'iso' | 'fit'; nonce: number }
 export type BudgetTab = 'assistente' | 'servicos' | 'insumos'
+export interface PileDefaults {
+  diameter: number
+  length: number
+  rebarLength: number
+}
+
 /** Kind of foundation the Sapata tool places (chosen in the toolbar flyout) */
 export interface FootingPreset {
   type: 'bloco' | 'calice' | 'estacas' | 'sapata'
@@ -109,6 +115,9 @@ interface EditorState {
   setBudgetTab: (tab: BudgetTab) => void
   footingPreset: FootingPreset
   setFootingPreset: (preset: Partial<FootingPreset>) => void
+  /** Diameter/length the Estaca tool uses for the next piles */
+  pileDefaults: PileDefaults
+  setPileDefaults: (defaults: Partial<PileDefaults>) => void
   recomputeSummary: () => void
   configureAutosave: () => void
   touchAutosave: () => void
@@ -170,6 +179,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   notice: null,
   budgetTab: 'assistente',
   footingPreset: { type: 'bloco', shape: 'retangular' },
+  pileDefaults: { diameter: 0.4, length: 10, rebarLength: 6 },
+
+  setPileDefaults: (defaults) => set({ pileDefaults: { ...get().pileDefaults, ...defaults } }),
 
   setBudgetTab: (tab) => set({ budgetTab: tab }),
 

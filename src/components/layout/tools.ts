@@ -29,6 +29,7 @@ export const TOOLS_BY_PACKAGE: Record<PackageId, ToolEntry[]> = {
   estrutural: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'footing.place', label: 'Sapata', icon: 'footing' },
+    { id: 'pile.place', label: 'Estaca', icon: 'pile' },
     { id: 'column.place', label: 'Pilar', icon: 'column' },
     { id: 'beam.draw', label: 'Viga', icon: 'beam' },
     { id: 'slab.draw', label: 'Laje', icon: 'slab' },

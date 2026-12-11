@@ -25,6 +25,7 @@ const DRAW_TOOLS = new Set([
   'room.draw',
   'measure',
   'footing.place',
+  'pile.place',
   'column.place',
   'beam.draw',
   'slab.draw',
@@ -318,6 +319,8 @@ function ViewportHints() {
         const label = FOOTING_PRESETS.find((p) => p.type === footingPreset.type)?.label ?? 'Sapata'
         return `Clique para posicionar: ${label} ${footingPreset.shape} (encaixa em pilares) · troque o tipo no botão Sapata`
       }
+      case 'pile.place':
+        return 'Clique dentro de um bloco para colocar uma estaca (diâmetro e comprimento no painel) · Esc termina'
       case 'column.place':
         return 'Clique para posicionar o pilar (encaixa nos cantos das paredes)'
       case 'beam.draw':

@@ -11,7 +11,6 @@ import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { distance2 } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
-import { PILE_DIAMETERS, pileCode } from '@/data/costCatalog'
 import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
 import { nextIndex } from '@/modules/drawing'
 import {
@@ -25,8 +24,6 @@ import {
   steelRateField,
 } from '@/modules/structure/common'
 import {
-  defaultPileLayout,
-  fitBlockToPiles,
   footprintPolygon,
   frustumVolume,
   shapeStats,
@@ -72,17 +69,10 @@ export interface FootingProps {
   caliceInnerL: number
   caliceWall: number
   caliceHeight: number
-  piles: boolean
-  pileDiameter: number
-  pileLength: number
-  pileRebarLength: number
-  /** Pile centers relative to the footing position (X, Y), m */
-  pilePositions: Vec2[]
 }
 
 export function getFootingProps(el: ElementRecord): FootingProps {
   const p = el.props
-  const pileDiameter = Number(p.pileDiameter ?? 0.4)
   const shape: FootingShape = p.shape === 'triangular' ? 'triangular' : 'retangular'
   const rotation = Number(p.rotation ?? 0)
   return {
@@ -107,13 +97,6 @@ export function getFootingProps(el: ElementRecord): FootingProps {
     caliceInnerL: Number(p.caliceInnerL ?? 0.4),
     caliceWall: Number(p.caliceWall ?? 0.15),
     caliceHeight: Number(p.caliceHeight ?? 0.6),
-    piles: p.piles === 'sim',
-    pileDiameter,
-    pileLength: Number(p.pileLength ?? 10),
-    pileRebarLength: Number(p.pileRebarLength ?? 6),
-    pilePositions: Array.isArray(p.pilePositions)
-      ? (p.pilePositions as Vec2[])
-      : defaultPileLayout(shape === 'triangular' ? 3 : 2, pileDiameter, shape, rotation),
   }
 }
 
@@ -178,20 +161,6 @@ export function footingMeasures(el: ElementRecord, elements: ElementRecord[] = [
   const excavation = (st.sizeX + 0.4) * (st.sizeZ + 0.4) * f.depth
   const leanArea = (st.sizeX + 0.1) * (st.sizeZ + 0.1)
   const calice = caliceGeometry(el, elements)
-  const pileSpec = PILE_DIAMETERS.find((d) => Math.abs(d.d - f.pileDiameter) < 1e-6) ?? PILE_DIAMETERS[1]
-  const piles = f.piles
-    ? {
-        count: f.pilePositions.length,
-        diameter: pileSpec.d,
-        length: f.pileLength,
-        totalLength: f.pilePositions.length * f.pileLength,
-        rebarLength: Math.min(f.pileRebarLength, f.pileLength),
-        steel: f.pilePositions.length * Math.min(f.pileRebarLength, f.pileLength) * pileSpec.steelKgPerM,
-        code: pileCode(pileSpec.d),
-        // Soil brought up by the auger
-        spoil: f.pilePositions.length * Math.PI * (pileSpec.d / 2) ** 2 * f.pileLength,
-      }
-    : null
   return {
     ...f,
     poly,
@@ -206,7 +175,6 @@ export function footingMeasures(el: ElementRecord, elements: ElementRecord[] = [
     excavation,
     leanArea,
     calice,
-    piles,
     backfill: Math.max(0, excavation - concrete - leanArea * 0.05 - (calice?.outerVolume ?? 0)),
   }
 }
@@ -222,26 +190,15 @@ export function presetProps(preset: FootingPreset): Record<string, unknown> {
     length: tri ? 1.21 : 0.8,
     kind: 'bloco',
     calice: 'nao',
-    piles: 'nao',
   }
   if (preset.type === 'calice') return { ...base, calice: 'sim', height: 0.5 }
   if (preset.type === 'sapata') {
     return { ...base, kind: 'sapata', width: tri ? 1.8 : 1.2, length: tri ? 1.56 : 1.2, height: 0.5, baseHeight: 0.2 }
   }
+  // Piles are separate elements, added inside the block right after it is placed.
+  // Sized for 4 Ø40 piles (or 3 in a triangle) at the standard spacing.
   if (preset.type === 'estacas') {
-    const d = 0.4
-    const pilePositions = defaultPileLayout(tri ? 3 : 2, d, preset.shape)
-    return {
-      ...base,
-      piles: 'sim',
-      pileDiameter: String(d),
-      pileLength: 10,
-      pileRebarLength: 6,
-      pilePositions,
-      height: 0.6,
-      depth: 1.0,
-      ...fitBlockToPiles(pilePositions, d, preset.shape),
-    }
+    return { ...base, height: 0.6, depth: 1.0, ...(tri ? { width: 2.45, length: 2.12 } : { width: 1.9, length: 1.9 }) }
   }
   return base
 }
@@ -340,12 +297,6 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
   }
 
   const outline = [...m.poly, m.poly[0]].map(([px, pz]) => [x + px, groundY, z + pz] as [number, number, number])
-  const circle = (cx: number, cz: number, r: number) =>
-    Array.from({ length: 17 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2
-      return [cx + r * Math.cos(a), groundY, cz + r * Math.sin(a)] as [number, number, number]
-    })
-
   return (
     <group>
       <group onClick={elementClick(element.id, onSelect, ghost)} userData={{ elementId: element.id }}>
@@ -364,21 +315,8 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
             {selected && <SelectionEdges />}
           </mesh>
         ))}
-        {m.piles &&
-          m.pilePositions.map(([px, pz], i) => (
-            <mesh key={`p${i}`} position={[x + px, bottom - m.pileLength / 2, z + pz]}>
-              <cylinderGeometry args={[m.piles!.diameter / 2, m.piles!.diameter / 2, m.pileLength, 20]} />
-              <meshStandardMaterial
-                key={materialKey(ghost)}
-                color="#94a3b8"
-                roughness={0.95}
-                {...ghostMaterial(ghost)}
-              />
-              {selected && <SelectionEdges />}
-            </mesh>
-          ))}
       </group>
-      {/* Buried: mark the footprint (and piles) on the ground so you know where to click. */}
+      {/* Buried: mark the footprint on the ground so you know where to click. */}
       {!ghost && (
         <>
           <Line
@@ -390,16 +328,6 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
             gapSize={0.08}
             raycast={noRaycast}
           />
-          {m.piles &&
-            m.pilePositions.map(([px, pz], i) => (
-              <Line
-                key={`pc${i}`}
-                points={circle(x + px, z + pz, m.piles!.diameter / 2)}
-                color={selected ? SELECTION_COLOR : '#94a3b8'}
-                lineWidth={1.2}
-                raycast={noRaycast}
-              />
-            ))}
         </>
       )}
     </group>
@@ -410,7 +338,6 @@ const isSapata = (el: ElementRecord) => el.props.kind === 'sapata'
 const isTriangle = (el: ElementRecord) => el.props.shape === 'triangular'
 const caliceOn = (el: ElementRecord) => el.props.calice === 'sim'
 const caliceManual = (el: ElementRecord) => caliceOn(el) && el.props.caliceFit === 'manual'
-const pilesOn = (el: ElementRecord) => el.props.piles === 'sim'
 
 export const footingModule: ElementModule = {
   type: 'footing',
@@ -438,10 +365,6 @@ export const footingModule: ElementModule = {
     caliceInnerL: 0.4,
     caliceWall: 0.15,
     caliceHeight: 0.6,
-    piles: 'nao',
-    pileDiameter: '0.4',
-    pileLength: 10,
-    pileRebarLength: 6,
   },
   defaultName: (i) => `Sapata ${i}`,
   create: ({ props, name, relations, placement }) => ({
@@ -480,15 +403,6 @@ export const footingModule: ElementModule = {
     if (c) {
       const why = `cálice: abertura ${f(c.innerB)} × ${f(c.innerL)} m${c.fromColumn ? ' (pilar + 5cm de folga)' : ''}, paredes de ${f(c.wall)} m, altura ${f(c.height)} m`
       lines.push(line(CODES.concrete, c.concrete, why), line(CODES.formFoundation, c.form, why), line(CODES.steel, c.steel, why))
-    }
-    const p = m.piles
-    if (p) {
-      const label = `${p.count} estaca(s) Ø${Math.round(p.diameter * 100)}cm`
-      lines.push(
-        line(p.code, p.totalLength, `${label} × ${f(p.length)} m`),
-        line(CODES.steel, p.steel, `gaiola de ${f(p.rebarLength)} m em ${p.count} estaca(s)`),
-        line('02.003.001', p.count, `cortar o concreto do topo de ${p.count} estaca(s) até a cota do bloco`),
-      )
     }
     return compactLines(lines)
   },
@@ -572,38 +486,9 @@ export const footingModule: ElementModule = {
     { key: 'caliceInnerL', label: 'Abertura interna (eixo Y)', type: 'number', unit: 'm', min: 0.15, max: 1.5, step: 0.01, showIf: caliceManual },
     { key: 'caliceWall', label: 'Espessura das paredes do cálice', type: 'number', unit: 'm', min: 0.08, max: 0.4, step: 0.01, showIf: caliceOn },
     { key: 'caliceHeight', label: 'Altura do cálice', type: 'number', unit: 'm', min: 0.2, max: 1.5, step: 0.05, showIf: caliceOn },
-    {
-      key: 'piles',
-      label: 'Estacas hélice contínua',
-      type: 'select',
-      options: [
-        { value: 'nao', label: 'Sem estacas' },
-        { value: 'sim', label: 'Com estacas' },
-      ],
-    },
-    {
-      key: 'pileDiameter',
-      label: 'Diâmetro das estacas',
-      type: 'select',
-      options: PILE_DIAMETERS.map(({ d }) => ({ value: String(d), label: `Ø ${Math.round(d * 100)} cm` })),
-      showIf: pilesOn,
-    },
-    { key: 'pileLength', label: 'Comprimento das estacas', type: 'number', unit: 'm', min: 3, max: 30, step: 0.5, showIf: pilesOn },
-    { key: 'pileRebarLength', label: 'Comprimento armado (gaiola)', type: 'number', unit: 'm', min: 1, max: 30, step: 0.5, showIf: pilesOn },
     steelRateField(60),
     { key: 'color', label: 'Cor', type: 'color' },
   ],
-  adjustProps: (el, patch) => {
-    // Turning piles on (or changing shape with piles on) lays them out and fits the block.
-    const turningOn = patch.piles === 'sim' && el.props.piles !== 'sim'
-    const reshaped = patch.shape != null && patch.shape !== el.props.shape && (patch.piles ?? el.props.piles) === 'sim'
-    if (!turningOn && !reshaped) return patch
-    const shape = (patch.shape ?? el.props.shape ?? 'retangular') as FootingShape
-    const d = Number(patch.pileDiameter ?? el.props.pileDiameter ?? 0.4)
-    const rotation = Number(el.props.rotation ?? 0)
-    const pilePositions = defaultPileLayout(shape === 'triangular' ? 3 : 2, d, shape, rotation)
-    return { ...patch, pilePositions, ...fitBlockToPiles(pilePositions, d, shape, rotation) }
-  },
   tools: [
     {
       id: 'footing.place',
@@ -634,6 +519,11 @@ export const footingModule: ElementModule = {
           }),
         )
         if (column) store.notify(`Fundação conectada ao ${column.name}`)
+        else if (preset.type === 'estacas') {
+          // Next step for a pile cap: click the pile positions inside it.
+          store.setActiveTool('pile.place')
+          store.notify('Agora clique dentro do bloco para colocar as estacas · Esc termina')
+        }
       },
     },
   ],

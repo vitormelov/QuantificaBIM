@@ -75,7 +75,7 @@ deduz o que o modelo **exige** — regras em `src/modules/rules.ts`, cada uma co
 | Terreno | Limpeza, tapume + portão, placa de obra, água e energia provisórias |
 | Construção no térreo | Locação da obra (gabarito) |
 | Sapatas | Escavação com folga, lastro, reaterro e bota-fora (empolamento 30%) |
-| Estacas hélice contínua | Mobilização da perfuratriz (uma vez por obra) e a terra das estacas no bota-fora |
+| Estacas hélice contínua (elementos próprios, dentro dos blocos) | Mobilização da perfuratriz (uma vez por obra) e a terra das estacas no bota-fora; cada estaca orça execução, concreto, bomba, armadura, espaçadores e arrasamento na categoria Estacas |
 | Laje suspensa | Escoramento |
 | Laje de piso no térreo | Compactação, lastro de brita e lona (sem escoras) |
 | Laje nervurada | Cubetas, tablado, tela soldada, forma de borda, concreto pela espessura média |

@@ -88,6 +88,16 @@ export function IconFooting(props: IconProps) {
   )
 }
 
+export function IconPile(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 5h14v4H5z" />
+      <path d="M8 9v11M16 9v11" />
+      <path d="M8 20h0M16 20h0" strokeWidth={3} />
+    </svg>
+  )
+}
+
 export function IconColumn(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -172,6 +182,7 @@ const MAP = {
   room: IconRoom,
   footing: IconFooting,
   column: IconColumn,
+  pile: IconPile,
   beam: IconBeam,
   slab: IconSlab,
   site: IconSite,

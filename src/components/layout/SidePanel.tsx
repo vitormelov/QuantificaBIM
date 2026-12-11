@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { registry } from '@/engine/registry'
 import { pricingFor, useEditorStore } from '@/store/editorStore'
 import { formatArea, formatCurrency, formatLength, formatNumber } from '@/utils/format'
@@ -7,8 +7,23 @@ import { getFloorProps } from '@/modules/floor'
 import { getWallProps, openingGaps, openingRange, wallLength } from '@/geometry/wall'
 import { getCeilingProps } from '@/modules/ceiling'
 import { getOpeningProps, setOpeningGap } from '@/modules/door'
-import { columnCandidates, connectFooting, footingMeasures, getFootingProps } from '@/modules/structure/footing'
-import { defaultPileLayout, fitBlockToPiles, insideBy, footprintPolygon, MAX_PILES } from '@/modules/structure/footingGeometry'
+import {
+  columnCandidates,
+  connectFooting,
+  footingFootprint,
+  footingMeasures,
+  getFootingProps,
+} from '@/modules/structure/footing'
+import { fitBlockToPiles, insideBy, MAX_PILES } from '@/modules/structure/footingGeometry'
+import {
+  getPileProps,
+  layoutPiles,
+  pileHost,
+  pileMeasures,
+  pileOffset,
+  repeatPile,
+} from '@/modules/structure/pile'
+import { PILE_DIAMETERS } from '@/data/costCatalog'
 import { columnMeasures } from '@/modules/structure/column'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
@@ -205,7 +220,8 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 
       {isHosted && <OpeningPosition element={element} elements={elements} />}
       {element.type === 'site' && <TapumeSides site={element} />}
-      {element.type === 'footing' && element.props.piles === 'sim' && <FootingPiles footing={element} />}
+      {element.type === 'footing' && <BlockPiles footing={element} elements={elements} />}
+      {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -248,87 +264,211 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 }
 
 /** Connects the footing to a column of the same level (nearest first). */
-/** Pile count and the position of each pile (fine adjustments), relative to the block center. */
-function FootingPiles({ footing }: { footing: ElementRecord }) {
-  const updateElementProps = useEditorStore((s) => s.updateElementProps)
-  const f = getFootingProps(footing)
-  const poly = footprintPolygon(f.shape, f.width, f.length, f.chamfer, f.rotation)
-  const piles = f.pilePositions
-  const small =
-    'w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-2 py-1 text-xs tabular-nums outline-none focus:border-[var(--color-accent)]'
+const smallInput =
+  'w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-2 py-1 text-xs tabular-nums outline-none focus:border-[var(--color-accent)]'
 
-  const relayout = (count: number, fit: boolean) => {
-    const pilePositions = defaultPileLayout(count, f.pileDiameter, f.shape, f.rotation)
-    updateElementProps(footing.id, {
-      pilePositions,
-      ...(fit ? fitBlockToPiles(pilePositions, f.pileDiameter, f.shape, f.rotation) : {}),
-    })
-  }
-  const move = (i: number, axis: 0 | 1, value: number) => {
-    const next = piles.map((p) => [...p] as Vec2)
-    next[i][axis] = value
-    updateElementProps(footing.id, { pilePositions: next })
+/** The block's piles: list, settings for new ones, and shortcuts to place or lay them out. */
+function BlockPiles({ footing, elements }: { footing: ElementRecord; elements: ElementRecord[] }) {
+  const defaults = useEditorStore((s) => s.pileDefaults)
+  const setPileDefaults = useEditorStore((s) => s.setPileDefaults)
+  const setActiveTool = useEditorStore((s) => s.setActiveTool)
+  const activeToolId = useEditorStore((s) => s.activeToolId)
+  const selectOne = useEditorStore((s) => s.selectOne)
+  const updateElementProps = useEditorStore((s) => s.updateElementProps)
+  const [count, setCount] = useState(4)
+  const piles = elements.filter((e) => e.type === 'pile' && e.relations.hostId === footing.id)
+  const poly = footingFootprint(footing)
+  const f = getFootingProps(footing)
+
+  const fitBlock = () => {
+    const offsets = piles.map((p) => pileOffset(p, footing))
+    const d = Math.max(...piles.map((p) => getPileProps(p).diameter))
+    updateElementProps(footing.id, fitBlockToPiles(offsets, d, f.shape, f.rotation))
   }
 
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-[var(--color-text)]">Estacas</p>
-        <label className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
-          Quantidade
-          <NumberField
-            value={piles.length}
-            min={1}
-            max={MAX_PILES}
-            step={1}
-            ariaLabel="Quantidade de estacas"
-            className="w-12 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:border-[var(--color-accent)]"
-            onCommit={(n) => relayout(Math.round(n), true)}
-          />
+      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Estacas hélice contínua ({piles.length})</p>
+      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+        Cada estaca é um elemento próprio, orçado à parte (execução, concreto, bomba, armadura e
+        espaçadores). Defina o diâmetro e o comprimento e clique dentro do bloco quantas vezes quiser.
+      </p>
+
+      <div className="mb-2 grid grid-cols-3 gap-2 text-[10px] text-[var(--color-text-muted)]">
+        <label className="flex flex-col gap-1">
+          Diâmetro
+          <select
+            className={smallInput}
+            value={String(defaults.diameter)}
+            onChange={(e) => setPileDefaults({ diameter: Number(e.target.value) })}
+          >
+            {PILE_DIAMETERS.map(({ d }) => (
+              <option key={d} value={String(d)}>
+                Ø {Math.round(d * 100)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          Compr. (m)
+          <NumberField value={defaults.length} min={3} max={30} step={0.5} className={smallInput} onCommit={(length) => setPileDefaults({ length })} />
+        </label>
+        <label className="flex flex-col gap-1">
+          Gaiola (m)
+          <NumberField value={defaults.rebarLength} min={1} max={30} step={0.5} className={smallInput} onCommit={(rebarLength) => setPileDefaults({ rebarLength })} />
         </label>
       </div>
-      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-        Posição de cada estaca a partir do centro do bloco. Use as setas ↑↓ nos campos para ajustar de
-        5 em 5 cm.
-      </p>
-      <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-2 gap-y-1 text-xs">
-        <span />
-        <span className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">X (m)</span>
-        <span className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">Y (m)</span>
-        {piles.map((p, i) => {
-          const ok = insideBy(p, poly, f.pileDiameter / 2)
-          return (
-            <Fragment key={i}>
-              <span className={`whitespace-nowrap ${ok ? '' : 'font-semibold text-amber-700'}`} title={ok ? '' : 'Fora do bloco'}>
-                {ok ? '' : '⚠ '}E{i + 1}
-              </span>
-              <NumberField value={p[0]} step={0.05} min={-10} max={10} className={small} onCommit={(v) => move(i, 0, v)} />
-              <NumberField value={p[1]} step={0.05} min={-10} max={10} className={small} onCommit={(v) => move(i, 1, v)} />
-            </Fragment>
-          )
-        })}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+
+      <button
+        type="button"
+        onClick={() => setActiveTool('pile.place')}
+        className={`mb-2 w-full rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition ${
+          activeToolId === 'pile.place'
+            ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+            : 'bg-[var(--color-accent)] text-white hover:opacity-90'
+        }`}
+      >
+        {activeToolId === 'pile.place' ? 'Clique dentro do bloco… (Esc termina)' : '+ Adicionar estacas clicando no bloco'}
+      </button>
+
+      {piles.length > 0 && (
+        <ul className="mb-2 max-h-40 overflow-y-auto text-xs">
+          {piles.map((p) => {
+            const [ox, oz] = pileOffset(p, footing)
+            const g = getPileProps(p)
+            const ok = insideBy([ox, oz], poly, g.diameter / 2)
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => selectOne(p.id)}
+                  className="flex w-full items-center justify-between gap-2 rounded px-1 py-0.5 text-left tabular-nums hover:bg-[var(--color-bg)]"
+                  title="Selecionar esta estaca"
+                >
+                  <span className={ok ? '' : 'font-semibold text-amber-700'}>
+                    {ok ? '' : '⚠ '}
+                    {p.name} · Ø{Math.round(g.diameter * 100)} × {formatNumber(g.length)} m
+                  </span>
+                  <span className="text-[var(--color-text-muted)]">
+                    {formatNumber(ox)}; {formatNumber(oz)}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-[var(--color-text-muted)]">Padrão com</span>
+        <NumberField
+          value={count}
+          min={1}
+          max={MAX_PILES}
+          step={1}
+          ariaLabel="Quantidade de estacas no arranjo padrão"
+          className="w-12 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-1.5 py-0.5 text-right text-xs tabular-nums outline-none focus:border-[var(--color-accent)]"
+          onCommit={(n) => setCount(Math.round(n))}
+        />
         <button
           type="button"
-          onClick={() => relayout(piles.length, false)}
-          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg)]"
-          title="Volta as estacas para o arranjo padrão (espaçamento de 3 diâmetros)"
+          onClick={() => {
+            if (piles.length > 0 && !confirm(`Substituir as ${piles.length} estaca(s) deste bloco por ${count} no arranjo padrão?`)) return
+            layoutPiles(footing, count)
+          }}
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 hover:bg-[var(--color-bg)]"
+          title="Cria estacas a 3 diâmetros de espaçamento, centralizadas no bloco"
         >
-          Redistribuir
+          Distribuir
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            updateElementProps(footing.id, fitBlockToPiles(piles, f.pileDiameter, f.shape, f.rotation))
-          }
-          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-bg)]"
-          title="Redimensiona o bloco para cobrir as estacas com 15cm além do raio"
-        >
-          Ajustar bloco às estacas
-        </button>
+        {piles.length > 0 && (
+          <button
+            type="button"
+            onClick={fitBlock}
+            className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 hover:bg-[var(--color-bg)]"
+            title="Redimensiona o bloco para cobrir as estacas com 15cm além do raio"
+          >
+            Ajustar bloco às estacas
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+/** A selected pile: fine position inside its block and repetition into copies. */
+function PileEditor({ pile, elements }: { pile: ElementRecord; elements: ElementRecord[] }) {
+  const updateElementProps = useEditorStore((s) => s.updateElementProps)
+  const selectOne = useEditorStore((s) => s.selectOne)
+  const host = pileHost(pile, elements)
+  const [ox, oz] = pileOffset(pile, host)
+  const [copies, setCopies] = useState(1)
+  const [step, setStep] = useState<Vec2>([1.2, 0])
+  const center = host ? getFootingProps(host).position : ([0, 0] as Vec2)
+
+  const move = (axis: 0 | 1, v: number) => {
+    const off: Vec2 = [ox, oz]
+    off[axis] = v
+    updateElementProps(pile.id, { position: [center[0] + off[0], center[1] + off[1]] })
+  }
+
+  return (
+    <>
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+        <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Posição no bloco</p>
+        <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+          {host ? (
+            <>
+              Distância ao centro de{' '}
+              <button type="button" className="underline" onClick={() => selectOne(host.id)}>
+                {host.name}
+              </button>
+              . Setas ↑↓ ajustam de 5 em 5 cm.
+            </>
+          ) : (
+            'Esta estaca não pertence a nenhum bloco.'
+          )}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Label>
+            X (m)
+            <NumberField value={ox} step={0.05} min={-20} max={20} className={smallInput} onCommit={(v) => move(0, v)} />
+          </Label>
+          <Label>
+            Y (m)
+            <NumberField value={oz} step={0.05} min={-20} max={20} className={smallInput} onCommit={(v) => move(1, v)} />
+          </Label>
+        </div>
+      </div>
+
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+        <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Repetir esta estaca</p>
+        <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+          Cria cópias iguais (mesmo diâmetro e comprimento), cada uma deslocada do passo em relação à anterior.
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          <Label>
+            Cópias
+            <NumberField value={copies} min={1} max={MAX_PILES} step={1} className={smallInput} onCommit={(n) => setCopies(Math.round(n))} />
+          </Label>
+          <Label>
+            Passo X (m)
+            <NumberField value={step[0]} step={0.05} min={-20} max={20} className={smallInput} onCommit={(v) => setStep([v, step[1]])} />
+          </Label>
+          <Label>
+            Passo Y (m)
+            <NumberField value={step[1]} step={0.05} min={-20} max={20} className={smallInput} onCommit={(v) => setStep([step[0], v])} />
+          </Label>
+        </div>
+        <button
+          type="button"
+          onClick={() => repeatPile(pile, copies, step)}
+          className="mt-2 w-full rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+        >
+          Criar {copies} cópia{copies > 1 ? 's' : ''}
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -577,6 +717,15 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Área do terreno', value: formatArea(m.area) },
       { label: 'Perímetro (divisas)', value: formatLength(m.perimeter) },
       { label: 'Tapume', value: `${formatLength(m.tapumeLength)} × ${formatNumber(m.tapumeHeight)} m` },
+    ]
+  }
+  if (element.type === 'pile') {
+    const m = pileMeasures(element)
+    return [
+      { label: 'Diâmetro × comprimento', value: `Ø${Math.round(m.diameter * 100)} cm × ${formatNumber(m.length)} m` },
+      { label: 'Concreto (+10%)', value: `${formatNumber(m.concrete, 3)} m³` },
+      { label: 'Armadura (gaiola)', value: `${formatNumber(m.steel, 1)} kg em ${formatNumber(m.rebar)} m` },
+      { label: 'Espaçadores', value: `${m.spacers} un` },
     ]
   }
   if (element.type === 'slab') {

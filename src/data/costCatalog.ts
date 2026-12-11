@@ -81,6 +81,8 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.008', description: 'Perfuratriz hélice contínua com bomba de concreto e operador', unit: 'h', type: 'equipamento', price: 1400.0 },
   { code: 'EQ.009', description: 'Martelete rompedor elétrico', unit: 'h', type: 'equipamento', price: 12.0 },
   { code: 'EQ.010', description: 'Mobilização e desmobilização de perfuratriz hélice contínua', unit: 'un', type: 'equipamento', price: 9500.0 },
+  { code: 'EQ.011', description: 'Serviço de bomba de concreto', unit: 'm³', type: 'equipamento', price: 38.0 },
+  { code: 'MA.080', description: 'Espaçador circular plástico (rolete) para estaca', unit: 'un', type: 'material', price: 2.5 },
 ]
 
 /** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
@@ -353,15 +355,37 @@ export const COMPOSICOES: Composicao[] = [
     items: [c('MA.062', 0.25), c('MA.063', 1), c('MO.003', 0.4), c('MO.002', 0.2)],
   },
 
-  // ——— Estacas hélice contínua (one composition per diameter) ———
+  // ——— Estacas hélice contínua ———
+  // The company's drilling service (per meter, per diameter); concrete, pump, cage and
+  // spacers are budgeted as separate lines.
   ...PILE_DIAMETERS.map(({ d, rigHoursPerM }) => ({
     code: pileCode(d),
-    description: `Estaca hélice contínua Ø${Math.round(d * 100)}cm, perfuração e concretagem (concreto fck 25)`,
+    description: `Execução de estaca hélice contínua Ø${Math.round(d * 100)}cm — perfuração mecanizada (serviço da empresa)`,
     origin: ORIGIN,
     unit: 'm',
-    // Concrete per meter = section area × 1,10 (sobreconsumo)
-    items: [c('MA.005', Math.round(Math.PI * (d / 2) ** 2 * 1.1 * 10000) / 10000), c('EQ.008', rigHoursPerM), c('MO.001', 0.05), c('MO.002', 0.25)],
+    items: [c('EQ.008', rigHoursPerM), c('MO.001', 0.05), c('MO.002', 0.25)],
   })),
+  {
+    code: '02.005.001',
+    description: 'Concreto usinado fck 25 MPa para estaca (slump para bombeamento)',
+    origin: ORIGIN,
+    unit: 'm³',
+    items: [c('MA.005', 1)],
+  },
+  {
+    code: '02.005.010',
+    description: 'Bombeamento de concreto pela haste da hélice',
+    origin: ORIGIN,
+    unit: 'm³',
+    items: [c('EQ.011', 1)],
+  },
+  {
+    code: '02.006.001',
+    description: 'Espaçador circular (rolete) para armadura de estaca, colocado',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.080', 1), c('MO.004', 0.02)],
+  },
   {
     code: '02.003.001',
     description: 'Arrasamento da cabeça de estaca (corte e limpeza da armadura)',
@@ -485,6 +509,7 @@ export const PACKAGE_LABELS: Record<PackageId, string> = {
 export const CATEGORIES: { id: string; label: string; pkg: PackageId }[] = [
   { id: 'preliminares', label: 'Serviços preliminares', pkg: 'terreno' },
   { id: 'fundação', label: 'Fundações', pkg: 'estrutural' },
+  { id: 'estaca', label: 'Estacas', pkg: 'estrutural' },
   { id: 'pilar', label: 'Pilares', pkg: 'estrutural' },
   { id: 'viga', label: 'Vigas', pkg: 'estrutural' },
   { id: 'laje', label: 'Lajes', pkg: 'estrutural' },
