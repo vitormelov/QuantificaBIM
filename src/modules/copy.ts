@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { registry } from '@/engine/registry'
 import type { ToolDefinition } from '@/engine/types'
 import type { ElementRecord, Vec2 } from '@/types'
@@ -133,5 +134,91 @@ export const copyTool: ToolDefinition = {
     const clip = getClipboard()
     if (!clip) return
     placeCopies(clip.ids, [[event.snapped[0] - clip.anchor[0], event.snapped[1] - clip.anchor[1]]])
+  },
+}
+
+/*
+ * Ferramenta Copiar (like Revit's CO): pick what to copy (click / window selection, or what
+ * is already selected) → confirm → click a base point → each click places a copy at that
+ * offset, showing the distance to the original. Esc ends.
+ */
+type CopyPhase = 'pick' | 'base' | 'place' | null
+
+interface CopyState {
+  phase: CopyPhase
+  ids: string[]
+  base: Vec2 | null
+}
+
+export const useCopyTool = create<CopyState>(() => ({ phase: null, ids: [], base: null }))
+
+const resetCopy = () => useCopyTool.setState({ phase: null, ids: [], base: null })
+
+/** Starts Copiar: with a selection it goes straight to the base point, else asks to pick. */
+export function startCopy() {
+  const store = useEditorStore.getState()
+  const ids = store.selectedIds.filter((id) => {
+    const el = store.elements.find((e) => e.id === id)
+    return el ? isMovable(el) : false
+  })
+  if (ids.length) {
+    useCopyTool.setState({ phase: 'base', ids, base: null })
+    if (store.activeToolId !== 'copy') store.setActiveTool('copy')
+    store.setSelectedIds(ids)
+    store.notify('Copiar: clique no ponto de partida (ex.: o centro ou um canto do pilar)')
+  } else {
+    useCopyTool.setState({ phase: 'pick', ids: [], base: null })
+    if (store.activeToolId !== 'select') store.setActiveTool('select')
+  }
+}
+
+/** "Confirmar": what is selected now is what will be copied. */
+export function confirmCopyPick() {
+  const store = useEditorStore.getState()
+  if (!store.selectedIds.length) {
+    store.notify('Selecione pelo menos um elemento para copiar')
+    return
+  }
+  startCopy()
+}
+
+export function cancelCopy() {
+  resetCopy()
+  const store = useEditorStore.getState()
+  if (store.activeToolId === 'copy') store.setActiveTool('select')
+}
+
+// The toolbar (or a number key) only switches the tool: start the flow from there; leaving
+// the tool (Esc, another tool) ends it.
+useEditorStore.subscribe((s, prev) => {
+  if (s.activeToolId === prev.activeToolId) return
+  const phase = useCopyTool.getState().phase
+  if (s.activeToolId === 'copy' && (phase === null || phase === 'pick')) queueMicrotask(startCopy)
+  else if (phase === 'pick') {
+    // Picking happens with the select tool; any other tool abandons the copy.
+    if (s.activeToolId !== 'select') resetCopy()
+  } else if (prev.activeToolId === 'copy') resetCopy()
+})
+
+export const copyRevitTool: ToolDefinition = {
+  id: 'copy',
+  label: 'Copiar',
+  icon: 'copy',
+  onPointerDown: (event) => {
+    const st = useCopyTool.getState()
+    if (st.phase === 'base') {
+      useCopyTool.setState({ phase: 'place', base: [...event.snapped] as Vec2 })
+      return
+    }
+    if (st.phase !== 'place' || !st.base) return
+    if (!acceptDrawClick(event.snapped, 150)) return
+    const d: Vec2 = [event.snapped[0] - st.base[0], event.snapped[1] - st.base[1]]
+    if (Math.hypot(d[0], d[1]) < 1e-4) return
+    placeCopies(st.ids, [d])
+    const store = useEditorStore.getState()
+    const dist = Math.hypot(d[0], d[1]).toFixed(2).replace('.', ',')
+    store.notify(`Cópia a ${dist} m do original · clique de novo para mais uma · Esc termina`)
+    // Keep the originals as the source of the next copy.
+    store.setSelectedIds(st.ids)
   },
 }

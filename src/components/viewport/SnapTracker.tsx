@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { snapToScene } from '@/engine/snap'
 import { screenProjector } from '@/components/viewport/screen'
-import { getSnapCandidates, useEditorStore } from '@/store/editorStore'
+import { useEditorStore } from '@/store/editorStore'
+import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 
 const SNAP_TOOLS = new Set([
   'floor.draw',
@@ -20,6 +21,7 @@ const SNAP_TOOLS = new Set([
   'site.draw',
   'underlay.move',
   'copy.place',
+  'copy',
 ])
 
 const hit = new THREE.Vector3()
@@ -54,10 +56,13 @@ export function SnapTracker() {
       ((pointer.x + 1) / 2) * size.width,
       ((1 - pointer.y) / 2) * size.height,
     ]
-    const snap = snapToScene([hit.x, hit.y, hit.z], store.cameraDistance, getSnapCandidates(store), {
-      cursor,
-      project: screenProjector(camera, size),
-    })
+    const snap = snapToScene(
+      [hit.x, hit.y, hit.z],
+      store.cameraDistance,
+      sceneSnapCandidates(store),
+      { cursor, project: screenProjector(camera, size) },
+      underlaySnapper(store),
+    )
     const key = `${snap.point[0]},${snap.point[1]},${y},${snap.kind}`
     if (key === lastKey.current) return
     lastKey.current = key

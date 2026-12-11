@@ -26,6 +26,7 @@ export const TOOLS_BY_PACKAGE: Record<PackageId, ToolEntry[]> = {
     { id: 'measure', label: 'Medir', icon: 'measure' },
     { id: 'delete', label: 'Apagar', icon: 'delete' },
     { id: 'align', label: 'Alinhar', icon: 'align' },
+    { id: 'copy', label: 'Copiar', icon: 'copy' },
   ],
   estrutural: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
@@ -37,5 +38,6 @@ export const TOOLS_BY_PACKAGE: Record<PackageId, ToolEntry[]> = {
     { id: 'measure', label: 'Medir', icon: 'measure' },
     { id: 'delete', label: 'Apagar', icon: 'delete' },
     { id: 'align', label: 'Alinhar', icon: 'align' },
+    { id: 'copy', label: 'Copiar', icon: 'copy' },
   ],
 }

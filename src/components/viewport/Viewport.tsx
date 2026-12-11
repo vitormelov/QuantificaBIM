@@ -4,7 +4,8 @@ import { Canvas, useThree, type RootState, type ThreeEvent } from '@react-three/
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
 import { snapToScene, snapWorldToGrid } from '@/engine/snap'
-import { getSnapCandidates, useEditorStore } from '@/store/editorStore'
+import { useEditorStore } from '@/store/editorStore'
+import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
@@ -18,9 +19,9 @@ import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
-import { copySet, getClipboard } from '@/modules/copy'
+import { cancelCopy, confirmCopyPick, copySet, getClipboard, useCopyTool } from '@/modules/copy'
 import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
-import { Line } from '@react-three/drei'
+import { Html, Line } from '@react-three/drei'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
@@ -40,6 +41,7 @@ const DRAW_TOOLS = new Set([
   'site.rect',
   'site.draw',
   'copy.place',
+  'copy',
   'underlay.calibrate',
   'underlay.move',
 ])
@@ -78,11 +80,12 @@ function snapFromClick(three: RootState, nativeEvent: MouseEvent): Vec2 | null {
   const snap = snapToScene(
     [clickHit.x, clickHit.y, clickHit.z],
     store.cameraDistance,
-    getSnapCandidates(store),
+    sceneSnapCandidates(store),
     {
       cursor: [nativeEvent.clientX - rect.left, nativeEvent.clientY - rect.top],
       project: screenProjector(three.camera, rect),
     },
+    underlaySnapper(store),
   )
   store.setSnapCursor(snap.point, snap.kind)
   return snap.point
@@ -301,7 +304,7 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     : [id]
   const plan = planMove(ids, before)
   // Snap to what stays put (not to the pieces being moved).
-  const candidates = getSnapCandidates({
+  const candidates = sceneSnapCandidates({
     ...store,
     elements: before.filter((x) => !plan.whole.has(x.id) && !plan.points.some((p) => p.id === x.id)),
     draftVertices: [],
@@ -323,7 +326,7 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     const rect = three.gl.domElement.getBoundingClientRect()
     const project = screenProjector(three.camera, rect)
     const cursor = project(target) ?? [ev.clientX - rect.left, ev.clientY - rect.top]
-    const snap = snapToScene(target, s.cameraDistance, candidates, { cursor, project })
+    const snap = snapToScene(target, s.cameraDistance, candidates, { cursor, project }, underlaySnapper(s))
     const d: Vec2 = [snap.point[0] - anchor[0], snap.point[1] - anchor[1]]
     if (Math.abs(d[0] - last[0]) < 1e-9 && Math.abs(d[1] - last[1]) < 1e-9) return
     last = d
@@ -559,6 +562,14 @@ function MarqueeRect() {
   )
 }
 
+const SNAP_LABEL: Record<string, string> = {
+  endpoint: 'ponto final (canto)',
+  midpoint: 'ponto médio',
+  center: 'centro',
+  nearest: 'mais próximo (na borda)',
+  grid: 'livre (1 cm)',
+}
+
 const noop = () => {}
 
 /** Copy tool: translucent copies following the cursor. */
@@ -566,9 +577,14 @@ function CopyPreview() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
   const snapCursor = useEditorStore((s) => s.snapCursor)
   const elements = useEditorStore((s) => s.elements)
+  const copyPhase = useCopyTool((s) => s.phase)
+  const copyBase = useCopyTool((s) => s.base)
+  const copyIds = useCopyTool((s) => s.ids)
   const preview = useMemo(() => {
-    if (activeToolId !== 'copy.place' || !snapCursor) return []
-    const clip = getClipboard()
+    if (!snapCursor) return []
+    let clip: { ids: string[]; anchor: Vec2 } | null = null
+    if (activeToolId === 'copy.place') clip = getClipboard()
+    else if (activeToolId === 'copy' && copyPhase === 'place' && copyBase) clip = { ids: copyIds, anchor: copyBase }
     if (!clip) return []
     const dx = snapCursor[0] - clip.anchor[0]
     const dz = snapCursor[1] - clip.anchor[1]
@@ -584,11 +600,71 @@ function CopyPreview() {
           ? { ...el.relations, hostId: `${el.relations.hostId}__copy` }
           : el.relations,
     }))
-  }, [activeToolId, snapCursor, elements])
+  }, [activeToolId, snapCursor, elements, copyPhase, copyBase, copyIds])
   if (!preview.length) return null
   // Previews are looked up by id (hosted openings find their previewed wall).
   return (
-    <PreviewElements list={preview} />
+    <>
+      <PreviewElements list={preview} />
+      {activeToolId === 'copy' && copyBase && snapCursor && <CopyDimension from={copyBase} to={snapCursor} />}
+    </>
+  )
+}
+
+/** Temporary dimension of Copiar: base point → cursor, with the distance (and its X/Y parts). */
+function CopyDimension({ from, to }: { from: Vec2; to: Vec2 }) {
+  const levels = useEditorStore((s) => s.levels)
+  const activeLevelId = useEditorStore((s) => s.activeLevelId)
+  const y = (levels.find((l) => l.id === activeLevelId)?.elevation ?? 0) + 0.03
+  const d = Math.hypot(to[0] - from[0], to[1] - from[1])
+  if (d < 1e-3) return null
+  const dx = Math.abs(to[0] - from[0])
+  const dz = Math.abs(to[1] - from[1])
+  const parts = dx > 1e-3 && dz > 1e-3 ? ` (${formatNumber(dx)} × ${formatNumber(dz)})` : ''
+  return (
+    <group raycast={() => null}>
+      <Line
+        points={[[from[0], y, from[1]], [to[0], y, to[1]]]}
+        color="#2563eb"
+        lineWidth={1.5}
+        dashed
+        dashSize={0.15}
+        gapSize={0.08}
+        depthTest={false}
+        renderOrder={9}
+      />
+      <Html position={[(from[0] + to[0]) / 2, y, (from[1] + to[1]) / 2]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="whitespace-nowrap rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
+          {formatNumber(d)} m{parts}
+        </div>
+      </Html>
+    </group>
+  )
+}
+
+/** While picking what to copy: the select tool works as usual, this bar confirms. */
+function CopyPrompt() {
+  const phase = useCopyTool((s) => s.phase)
+  const count = useEditorStore((s) => s.selectedIds.length)
+  if (phase !== 'pick') return null
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white px-4 py-2 text-sm shadow-[var(--shadow-md)]">
+      <span>
+        <b>Copiar:</b> selecione os itens (clique, Ctrl+clique ou janela) ·{' '}
+        <span className="text-[var(--color-text-muted)]">{count} selecionado(s)</span>
+      </span>
+      <button
+        type="button"
+        disabled={!count}
+        onClick={confirmCopyPick}
+        className="rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
+      >
+        Confirmar (Enter)
+      </button>
+      <button type="button" onClick={cancelCopy} className="text-xs text-[var(--color-text-muted)] underline">
+        Cancelar
+      </button>
+    </div>
   )
 }
 
@@ -615,6 +691,7 @@ export function Viewport() {
       <LevelsBar />
       <CalibrateDialog />
       <MarqueeRect />
+      <CopyPrompt />
       <Canvas
         camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
         gl={{ antialias: true, alpha: false }}
@@ -678,6 +755,11 @@ function ViewportHints() {
   const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
   const alignRef = useAlignStore((s) => s.reference)
+  const copyPhaseHint = useCopyTool((s) => s.phase)
+  const copyHint =
+    copyPhaseHint === 'place'
+      ? 'Clique onde fica a cópia (encaixa nos cantos, meios e centros) · cada clique faz mais uma · Esc termina'
+      : 'Copiar: clique no ponto de partida (ex.: centro ou canto do pilar) · Esc cancela'
   const underlayFirst = useUnderlayTool((s) => s.first) != null
   const plan = useEditorStore((s) => s.viewMode === 'planta')
   const alignHint = alignRef
@@ -738,6 +820,8 @@ function ViewportHints() {
         return underlayFirst
           ? 'Agora clique onde esse ponto deve ficar (encaixa nos elementos) · Esc cancela'
           : 'Mover base: clique num ponto do PDF (ex.: canto de um pilar)'
+      case 'copy':
+        return copyHint
       case 'copy.place':
         return 'Clique onde quer cada cópia (encaixa na grade e nos cantos) · Esc termina'
       case 'measure':
@@ -751,7 +835,7 @@ function ViewportHints() {
           ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
           : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, underlayFirst])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, underlayFirst, copyHint])
 
   const saveLabel =
     saveStatus === 'saving'
@@ -790,11 +874,7 @@ function ViewportHints() {
         {snapCursor && (
           <span className="rounded-full bg-white/90 px-2.5 py-1 shadow-[var(--shadow-sm)]">
             X {formatNumber(snapCursor[0])} · Y {formatNumber(-snapCursor[1] || 0)} m ·{' '}
-            {snapKind === 'vertex'
-              ? 'encaixe no vértice'
-              : snapKind === 'edge'
-                ? 'encaixe na parede'
-                : 'livre (1 cm)'}
+            {SNAP_LABEL[snapKind]}
           </span>
         )}
       </div>

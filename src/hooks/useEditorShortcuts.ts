@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { rotateSelection90 } from '@/modules/structure/connections'
-import { copyToClipboard, getClipboard, startCopyPlacement } from '@/modules/copy'
+import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, useCopyTool } from '@/modules/copy'
 
 let lastA = 0
+let lastC = 0
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -35,10 +36,10 @@ export function useEditorShortcuts() {
         store.redo()
         return
       }
-      // Copies: Ctrl+D places copies of the selection by clicking; Ctrl+C / Ctrl+V the same in two steps.
+      // Copies: Ctrl+D starts Copiar on the selection; Ctrl+C / Ctrl+V paste by clicking.
       if (mod && e.key.toLowerCase() === 'd') {
         e.preventDefault()
-        if (store.selectedIds.length) startCopyPlacement(store.selectedIds)
+        startCopy()
         return
       }
       if (mod && e.key.toLowerCase() === 'c') {
@@ -64,6 +65,18 @@ export function useEditorShortcuts() {
         }
         return
       }
+      // Copiar, choosing what to copy: Enter confirms, Esc gives up.
+      if (useCopyTool.getState().phase === 'pick') {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          confirmCopyPick()
+          return
+        }
+        if (e.key === 'Escape') {
+          cancelCopy()
+          return
+        }
+      }
       if (e.key === 'Escape') {
         // First Esc ends the current drawing; a second one leaves the tool.
         if (store.draftVertices.length > 0 || store.measurePoints.length > 0) {
@@ -82,6 +95,16 @@ export function useEditorShortcuts() {
           e.preventDefault()
           if (rotateSelection90(store.selectedIds)) store.notify('Girado 90°')
         }
+        return
+      }
+      // CO (like Revit): Copiar
+      if (e.key.toLowerCase() === 'c') {
+        lastC = performance.now()
+        return
+      }
+      if (e.key.toLowerCase() === 'o' && performance.now() - lastC < 600) {
+        lastC = 0
+        startCopy()
         return
       }
       // AA (like Revit's AL): Alinhar

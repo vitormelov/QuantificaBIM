@@ -46,7 +46,7 @@ export interface FootingPreset {
 }
 export type NewElement = Omit<ElementRecord, 'id' | 'meta'> & { id?: string }
 
-interface EditorState {
+export interface EditorState {
   user: AuthUser | null
   /** False until the auth provider has reported the current session */
   authReady: boolean

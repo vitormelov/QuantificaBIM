@@ -65,6 +65,11 @@ export async function saveUnderlayVectors(key: string, positions: Float32Array, 
 
 const vectorCache = new Map<string, { positions: Float32Array; colors: Uint8Array }>()
 
+/** Lines already loaded (the layer loads them when the base is shown). */
+export function getCachedVectors(key: string) {
+  return vectorCache.get(key) ?? null
+}
+
 export async function loadUnderlayVectors(key: string) {
   const hit = vectorCache.get(key)
   if (hit) return hit

@@ -1,4 +1,5 @@
 import { Html, Line } from '@react-three/drei'
+import { SnapMarker } from '@/components/viewport/SnapMarker'
 import { useEditorStore } from '@/store/editorStore'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
@@ -27,7 +28,6 @@ export function DraftPreview() {
   const draftVertices = useEditorStore((s) => s.draftVertices)
   const measurePoints = useEditorStore((s) => s.measurePoints)
   const snapCursor = useEditorStore((s) => s.snapCursor)
-  const snapKind = useEditorStore((s) => s.snapKind)
   const activeToolId = useEditorStore((s) => s.activeToolId)
   const levels = useEditorStore((s) => s.levels)
   const activeLevelId = useEditorStore((s) => s.activeLevelId)
@@ -133,45 +133,7 @@ export function DraftPreview() {
         </>
       )}
 
-      {snapCursor && (
-        <group position={[snapCursor[0], 0.04, snapCursor[1]]}>
-          {snapKind !== 'grid' ? (
-            <mesh rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}>
-              <ringGeometry args={[0.16, 0.22, 4]} />
-              <meshBasicMaterial color={snapKind === 'vertex' ? '#16a34a' : '#d97706'} side={2} />
-            </mesh>
-          ) : (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
-              <ringGeometry args={[0.12, 0.18, 24]} />
-              <meshBasicMaterial color={ACCENT} transparent opacity={0.95} side={2} />
-            </mesh>
-          )}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
-            <circleGeometry args={[0.05, 16]} />
-            <meshBasicMaterial
-              color={snapKind === 'vertex' ? '#16a34a' : snapKind === 'edge' ? '#d97706' : ACCENT}
-            />
-          </mesh>
-          <Line
-            points={[
-              [-0.22, 0.001, 0],
-              [0.22, 0.001, 0],
-            ]}
-            color={ACCENT}
-            lineWidth={1.5}
-            raycast={noRaycast}
-          />
-          <Line
-            points={[
-              [0, 0.001, -0.22],
-              [0, 0.001, 0.22],
-            ]}
-            color={ACCENT}
-            lineWidth={1.5}
-            raycast={noRaycast}
-          />
-        </group>
-      )}
+      <SnapMarker y={0} />
 
       {rubberFrom && snapCursor && (
         <>
