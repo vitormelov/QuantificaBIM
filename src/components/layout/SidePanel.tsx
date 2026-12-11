@@ -486,7 +486,7 @@ function ColumnFinishes({ column, elements }: { column: ElementRecord; elements:
     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
       <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Revestimento</p>
       <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-        Aplicado nas faces expostas: {formatArea(m.finishArea)}. As camadas aparecem no 3D em degraus no topo do pilar, de dentro para fora. Sem reboco, a pintura é acrílica direto no concreto, com selador.
+        Aplicado nas faces expostas: {formatArea(m.finishArea)}. No 3D cada camada é uma casca em volta do pilar, na sua cor. Massa + pintura inclui o lixamento; sem reboco, a pintura é acrílica direto no concreto, com selador.
       </p>
       <div className="mb-2 flex flex-wrap gap-1">
         {FINISH_PRESETS.map((p) => (

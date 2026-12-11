@@ -84,6 +84,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.011', description: 'Serviço de bomba de concreto', unit: 'm³', type: 'equipamento', price: 38.0 },
   { code: 'MA.080', description: 'Espaçador circular plástico (rolete) para estaca', unit: 'un', type: 'material', price: 2.5 },
   { code: 'MA.081', description: 'Textura acrílica', unit: 'kg', type: 'material', price: 6.5 },
+  { code: 'MA.084', description: 'Lixa para massa grão 150', unit: 'un', type: 'material', price: 1.2 },
   { code: 'MA.082', description: 'Tinta acrílica fosca', unit: 'l', type: 'material', price: 18.0 },
   { code: 'MA.083', description: 'Forma tubular de papelão para pilar circular', unit: 'm²', type: 'material', price: 45.0 },
 ]
@@ -214,6 +215,20 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('MA.031', 0.28), c('MO.005', 0.42), c('MO.002', 0.05)],
+  },
+  {
+    code: '04.020.020',
+    description: 'Reboco de gesso liso desempenado direto no concreto, e = 1cm',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.027', 10), c('MO.006', 0.45), c('MO.002', 0.15)],
+  },
+  {
+    code: '09.002.010',
+    description: 'Lixamento de massa corrida antes da pintura',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.084', 0.15), c('MO.005', 0.1), c('MO.002', 0.03)],
   },
   {
     code: '04.030.001',

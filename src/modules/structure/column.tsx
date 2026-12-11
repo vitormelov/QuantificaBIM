@@ -25,10 +25,9 @@ import {
 /** Finish layers a column can get, in the order they are applied */
 // thickness: real (m); color null = uses the column's "cor do acabamento"
 export const COLUMN_FINISHES = [
-  { id: 'chapisco', label: 'Chapisco', thickness: 0.005, color: '#8f897d' },
-  { id: 'reboco', label: 'Reboco', thickness: 0.02, color: '#d6ccb9' },
-  { id: 'massa', label: 'Massa corrida', thickness: 0.002, color: '#f5f3ee' },
-  { id: 'pintura', label: 'Pintura', thickness: 0.001, color: null },
+  { id: 'reboco', label: 'Chapisco + reboco', thickness: 0.025, color: '#d6ccb9' },
+  { id: 'gesso', label: 'Reboco de gesso', thickness: 0.01, color: '#f3f1ec' },
+  { id: 'pintura', label: 'Massa + pintura', thickness: 0.003, color: null },
   { id: 'textura', label: 'Textura', thickness: 0.003, color: null },
   { id: 'porcelanato', label: 'Porcelanato', thickness: 0.015, color: null },
 ] as const
@@ -40,16 +39,25 @@ export const DEFAULT_FINISH_COLOR = '#e9e3d6'
 export function finishColor(f: FinishDef, columnFinishColor: string) {
   return f.color ?? columnFinishColor
 }
+/** Older projects had chapisco/massa as separate layers: fold them into the merged ones */
+function normalizeFinishes(raw: unknown): ColumnFinish[] {
+  if (!Array.isArray(raw)) return []
+  const map: Record<string, ColumnFinish> = { chapisco: 'reboco', massa: 'pintura' }
+  const ids = new Set(raw.map((r) => map[String(r)] ?? String(r)))
+  return COLUMN_FINISHES.map((f) => f.id).filter((id) => ids.has(id))
+}
+
 /** Layers that take the "cor do acabamento" */
 export const COLORED_FINISHES: ColumnFinish[] = ['pintura', 'textura', 'porcelanato']
 
 /** Quick combinations offered in the panel */
 export const FINISH_PRESETS: { label: string; layers: ColumnFinish[] }[] = [
   { label: 'Aparente', layers: [] },
-  { label: 'Reboco + pintura', layers: ['chapisco', 'reboco', 'massa', 'pintura'] },
+  { label: 'Reboco + pintura', layers: ['reboco', 'pintura'] },
+  { label: 'Gesso + pintura', layers: ['gesso', 'pintura'] },
   { label: 'Pintura no concreto', layers: ['pintura'] },
   { label: 'Textura no concreto', layers: ['textura'] },
-  { label: 'Porcelanato', layers: ['chapisco', 'reboco', 'porcelanato'] },
+  { label: 'Porcelanato', layers: ['reboco', 'porcelanato'] },
 ]
 
 // Thin layers are exaggerated a bit so they can be seen in 3D.
@@ -62,7 +70,7 @@ function seeded(seed: number) {
   let x = seed
   return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
 }
-function baseTexture(kind: 'chapisco' | 'textura' | 'porcelanato') {
+function baseTexture(kind: 'textura' | 'porcelanato') {
   const hit = textureCache.get(kind)
   if (hit) return hit
   const size = 256
@@ -86,11 +94,10 @@ function baseTexture(kind: 'chapisco' | 'textura' | 'porcelanato') {
     g.fillRect(0, 0, size, 4)
     g.fillRect(0, 0, 4, size)
   } else {
-    const n = kind === 'chapisco' ? 2600 : 5000
-    for (let i = 0; i < n; i++) {
-      const v = Math.floor(rnd() * 120 + (kind === 'chapisco' ? 60 : 150))
-      g.fillStyle = `rgba(${v},${v},${v},${kind === 'chapisco' ? 0.9 : 0.35})`
-      const r = kind === 'chapisco' ? 1 + rnd() * 3 : 1 + rnd() * 1.5
+    for (let i = 0; i < 5000; i++) {
+      const v = Math.floor(rnd() * 120 + 150)
+      g.fillStyle = `rgba(${v},${v},${v},0.35)`
+      const r = 1 + rnd() * 1.5
       g.beginPath()
       g.arc(rnd() * size, rnd() * size, r, 0, Math.PI * 2)
       g.fill()
@@ -117,8 +124,6 @@ export interface ColumnProps {
   topOffsetY: number
   finishes: ColumnFinish[]
   finishColor: string
-  /** 3D: layers stepped at the top (to read them) or only the final finish */
-  layerView: 'degraus' | 'final'
   steelRate: number
   color: string
 }
@@ -135,9 +140,8 @@ export function getColumnProps(el: ElementRecord): ColumnProps {
     rotation: String(p.rotation ?? '0'),
     topOffsetX: Number(p.topOffsetX ?? 0),
     topOffsetY: Number(p.topOffsetY ?? 0),
-    finishes: Array.isArray(p.finishes) ? (p.finishes as ColumnFinish[]) : [],
+    finishes: normalizeFinishes(p.finishes),
     finishColor: String(p.finishColor ?? DEFAULT_FINISH_COLOR),
-    layerView: p.layerView === 'final' ? 'final' : 'degraus',
     steelRate: Number(p.steelRate ?? 110),
     color: String(p.color ?? CONCRETE_COLOR),
   }
@@ -179,14 +183,24 @@ export function columnMeasures(el: ElementRecord, elements: ElementRecord[] = []
   }
 }
 
-const FINISH_CODES: Record<ColumnFinish, (layers: ColumnFinish[]) => string> = {
-  chapisco: () => '04.020.001',
-  reboco: () => '04.020.010',
-  massa: () => '09.002.001',
-  // Over plaster: PVA on massa corrida; straight on concrete: acrylic with sealer
-  pintura: (layers) => (layers.includes('reboco') ? '09.001.001' : '09.001.020'),
-  textura: () => '09.004.001',
-  porcelanato: () => '04.030.001',
+/** Services of each finish option (some options bundle more than one service) */
+const FINISH_SERVICES: Record<ColumnFinish, (layers: ColumnFinish[]) => { code: string; what: string }[]> = {
+  reboco: () => [
+    { code: '04.020.001', what: 'chapisco' },
+    { code: '04.020.010', what: 'reboco' },
+  ],
+  gesso: () => [{ code: '04.020.020', what: 'reboco de gesso' }],
+  // Over plaster: PVA; straight on concrete: acrylic with sealer
+  pintura: (layers) => [
+    { code: '09.002.001', what: 'massa corrida' },
+    { code: '09.002.010', what: 'lixamento da massa' },
+    {
+      code: layers.includes('reboco') || layers.includes('gesso') ? '09.001.001' : '09.001.020',
+      what: 'pintura',
+    },
+  ],
+  textura: () => [{ code: '09.004.001', what: 'textura' }],
+  porcelanato: () => [{ code: '04.030.001', what: 'porcelanato' }],
 }
 
 /** One finish layer drawn as a shell around the shaft, bottom-aligned with it */
@@ -209,13 +223,13 @@ function FinishShell({
   ghost?: boolean
   selected: boolean
 }) {
-  const kind = layer.id === 'chapisco' || layer.id === 'textura' || layer.id === 'porcelanato' ? layer.id : null
+  const kind = layer.id === 'textura' || layer.id === 'porcelanato' ? layer.id : null
   const around = m.circular ? Math.PI * (m.diameter + 2 * grow) : 0
   const map = useMemo(() => {
     if (!kind) return null
     const t = baseTexture(kind).clone()
     t.needsUpdate = true
-    const scale = kind === 'porcelanato' ? TILE : kind === 'chapisco' ? 0.5 : 0.35
+    const scale = kind === 'porcelanato' ? TILE : 0.35
     const u = m.circular ? around : Math.max(m.width, m.depth)
     t.repeat.set(Math.max(1, u / scale), Math.max(1, len / scale))
     return t
@@ -269,14 +283,12 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
       <boxGeometry args={turned ? [m.depth, len, m.width] : [m.width, len, m.depth]} />
     )
 
-  // Finish layers, inner to outer. In "degraus" each one stops a bit lower than the
-  // previous, so the sequence (concreto → chapisco → reboco → …) reads at the top.
+  // Finish layers, inner to outer, each covering the whole exposed shaft.
   const layers = COLUMN_FINISHES.filter((f) => m.finishes.includes(f.id))
-  const reveal = m.layerView === 'final' ? 0 : Math.min(0.15, m.length / (layers.length + 2))
   let grow = 0
-  const shells = layers.map((layer, i) => {
+  const shells = layers.map((layer) => {
     grow += Math.max(layer.thickness, MIN_VISUAL_THICKNESS)
-    return { layer, grow, len: m.length - reveal * (i + 1) }
+    return { layer, grow, len: m.length }
   })
 
   return (
@@ -331,7 +343,6 @@ export const columnModule: ElementModule = {
     topOffsetY: 0,
     finishes: [],
     finishColor: DEFAULT_FINISH_COLOR,
-    layerView: 'degraus',
     steelRate: 110,
     color: CONCRETE_COLOR,
   },
@@ -367,13 +378,15 @@ export const columnModule: ElementModule = {
     ]
     for (const layer of COLUMN_FINISHES) {
       if (!m.finishes.includes(layer.id)) continue
-      lines.push(
-        line(
-          FINISH_CODES[layer.id](m.finishes),
-          m.finishArea,
-          `revestimento: ${f(m.finishArea)} m² de face exposta (perímetro ${f(m.perimeter)} m × ${f(m.length)} m)`,
-        ),
-      )
+      for (const svc of FINISH_SERVICES[layer.id](m.finishes)) {
+        lines.push(
+          line(
+            svc.code,
+            m.finishArea,
+            `${svc.what === layer.label.toLowerCase() ? svc.what : `${layer.label.toLowerCase()} (${svc.what})`}: ${f(m.finishArea)} m² de face exposta (perímetro ${f(m.perimeter)} m × ${f(m.length)} m)`,
+          ),
+        )
+      }
     }
     return compactLines(lines)
   },
@@ -409,17 +422,7 @@ export const columnModule: ElementModule = {
       key: 'finishColor',
       label: 'Cor do acabamento (pintura, textura, porcelanato)',
       type: 'color',
-      showIf: (el) => Array.isArray(el.props.finishes) && (el.props.finishes as string[]).some((f) => COLORED_FINISHES.includes(f as ColumnFinish)),
-    },
-    {
-      key: 'layerView',
-      label: 'Camadas no 3D',
-      type: 'select',
-      options: [
-        { value: 'degraus', label: 'Em degraus (ver cada camada)' },
-        { value: 'final', label: 'Só o acabamento final' },
-      ],
-      showIf: (el) => Array.isArray(el.props.finishes) && (el.props.finishes as string[]).length > 0,
+      showIf: (el) => getColumnProps(el).finishes.some((f) => COLORED_FINISHES.includes(f)),
     },
   ],
   tools: [
