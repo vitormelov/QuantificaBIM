@@ -10,7 +10,7 @@ import { slabModule } from '@/modules/structure/slab'
 import { pileModule } from '@/modules/structure/pile'
 import { siteModule } from '@/modules/site'
 import { registerBudgetRules } from '@/modules/rules'
-import { copyRevitTool, copyTool } from '@/modules/copy'
+import { copyRevitTool, copyTool, moveRevitTool } from '@/modules/copy'
 import { alignTool } from '@/modules/align'
 import { calibrateTool, moveUnderlayTool } from '@/modules/underlay/tools'
 import type { ToolDefinition } from '@/engine/types'
@@ -143,6 +143,7 @@ export function registerAllModules() {
   }
   registry.registerTool(copyTool)
   registry.registerTool(copyRevitTool)
+  registry.registerTool(moveRevitTool)
   registry.registerTool(alignTool)
   registry.registerTool(calibrateTool)
   registry.registerTool(moveUnderlayTool)

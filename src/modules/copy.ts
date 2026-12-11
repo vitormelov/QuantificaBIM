@@ -5,7 +5,7 @@ import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore, type NewElement } from '@/store/editorStore'
 import { createId } from '@/utils/id'
 import { acceptDrawClick } from '@/utils/drawGuard'
-import { anchorOf, isMovable, planMove, translateProps } from '@/modules/structure/connections'
+import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
 
 /**
  * Copies of elements, with what is attached to them: a column brings its footing and
@@ -143,19 +143,30 @@ export const copyTool: ToolDefinition = {
  * offset, showing the distance to the original. Esc ends.
  */
 type CopyPhase = 'pick' | 'base' | 'place' | null
+/** Copiar (CO) or Mover (MV): same steps, Mover moves the originals once and ends. */
+export type CopyMode = 'copy' | 'move'
 
 interface CopyState {
+  mode: CopyMode
   phase: CopyPhase
   ids: string[]
   base: Vec2 | null
 }
 
-export const useCopyTool = create<CopyState>(() => ({ phase: null, ids: [], base: null }))
+export const useCopyTool = create<CopyState>(() => ({ mode: 'copy', phase: null, ids: [], base: null }))
 
 const resetCopy = () => useCopyTool.setState({ phase: null, ids: [], base: null })
 
-/** Starts Copiar: with a selection it goes straight to the base point, else asks to pick. */
-export function startCopy() {
+const isCopyMode = (id: string): id is CopyMode => id === 'copy' || id === 'move'
+
+/** Starts Mover: same flow as Copiar. */
+export function startMove() {
+  startCopy('move')
+}
+
+/** Starts Copiar / Mover: with a selection it goes straight to the base point, else asks to pick. */
+export function startCopy(mode: CopyMode = useCopyTool.getState().phase ? useCopyTool.getState().mode : 'copy') {
+  useCopyTool.setState({ mode })
   const store = useEditorStore.getState()
   const ids = store.selectedIds.filter((id) => {
     const el = store.elements.find((e) => e.id === id)
@@ -163,9 +174,11 @@ export function startCopy() {
   })
   if (ids.length) {
     useCopyTool.setState({ phase: 'base', ids, base: null })
-    if (store.activeToolId !== 'copy') store.setActiveTool('copy')
+    if (store.activeToolId !== mode) store.setActiveTool(mode)
     store.setSelectedIds(ids)
-    store.notify('Copiar: clique no ponto de partida (ex.: o centro ou um canto do pilar)')
+    store.notify(
+      `${mode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, o centro ou um canto do pilar)`,
+    )
   } else {
     useCopyTool.setState({ phase: 'pick', ids: [], base: null })
     if (store.activeToolId !== 'select') store.setActiveTool('select')
@@ -176,7 +189,7 @@ export function startCopy() {
 export function confirmCopyPick() {
   const store = useEditorStore.getState()
   if (!store.selectedIds.length) {
-    store.notify('Selecione pelo menos um elemento para copiar')
+    store.notify(`Selecione pelo menos um elemento para ${useCopyTool.getState().mode === 'move' ? 'mover' : 'copiar'}`)
     return
   }
   startCopy()
@@ -185,19 +198,20 @@ export function confirmCopyPick() {
 export function cancelCopy() {
   resetCopy()
   const store = useEditorStore.getState()
-  if (store.activeToolId === 'copy') store.setActiveTool('select')
+  if (isCopyMode(store.activeToolId)) store.setActiveTool('select')
 }
 
 // The toolbar (or a number key) only switches the tool: start the flow from there; leaving
 // the tool (Esc, another tool) ends it.
 useEditorStore.subscribe((s, prev) => {
   if (s.activeToolId === prev.activeToolId) return
-  const phase = useCopyTool.getState().phase
-  if (s.activeToolId === 'copy' && (phase === null || phase === 'pick')) queueMicrotask(startCopy)
+  const { phase, mode } = useCopyTool.getState()
+  const tool = s.activeToolId
+  if (isCopyMode(tool) && (phase === null || phase === 'pick' || mode !== tool)) queueMicrotask(() => startCopy(tool))
   else if (phase === 'pick') {
     // Picking happens with the select tool; any other tool abandons the copy.
-    if (s.activeToolId !== 'select') resetCopy()
-  } else if (prev.activeToolId === 'copy') resetCopy()
+    if (tool !== 'select') resetCopy()
+  } else if (isCopyMode(prev.activeToolId)) resetCopy()
 })
 
 export const copyRevitTool: ToolDefinition = {
@@ -221,4 +235,39 @@ export const copyRevitTool: ToolDefinition = {
     // Keep the originals as the source of the next copy.
     store.setSelectedIds(st.ids)
   },
+}
+
+export const moveRevitTool: ToolDefinition = {
+  id: 'move',
+  label: 'Mover',
+  icon: 'move',
+  onPointerDown: (event) => {
+    const st = useCopyTool.getState()
+    if (st.phase === 'base') {
+      useCopyTool.setState({ phase: 'place', base: [...event.snapped] as Vec2 })
+      return
+    }
+    if (st.phase !== 'place' || !st.base) return
+    if (!acceptDrawClick(event.snapped, 150)) return
+    const d: Vec2 = [event.snapped[0] - st.base[0], event.snapped[1] - st.base[1]]
+    if (Math.hypot(d[0], d[1]) < 1e-4) return
+    const store = useEditorStore.getState()
+    const plan = planMove(st.ids, store.elements)
+    store.setElements(applyMove(plan, store.elements, d[0], d[1]))
+    const n = plan.whole.size + new Set(plan.points.map((p) => p.id)).size
+    const dist = Math.hypot(d[0], d[1]).toFixed(2).replace('.', ',')
+    const extra = n > st.ids.length ? ` · junto com ${n - st.ids.length} elemento(s) conectado(s)` : ''
+    const ids = st.ids
+    resetCopy()
+    store.setActiveTool('select')
+    store.setSelectedIds(ids)
+    store.notify(`Movido ${dist} m${extra}`)
+  },
+}
+
+/** Ghost of what Mover will move: the elements in their new place (with what follows them). */
+export function movedPreview(ids: string[], elements: ElementRecord[], dx: number, dz: number): ElementRecord[] {
+  const plan = planMove(ids, elements)
+  const touched = new Set([...plan.whole, ...plan.points.map((p) => p.id)])
+  return applyMove(plan, elements, dx, dz).filter((e) => touched.has(e.id))
 }

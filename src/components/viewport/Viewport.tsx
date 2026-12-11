@@ -20,7 +20,7 @@ import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
-import { cancelCopy, confirmCopyPick, copySet, getClipboard, useCopyTool } from '@/modules/copy'
+import { cancelCopy, confirmCopyPick, copySet, getClipboard, movedPreview, useCopyTool } from '@/modules/copy'
 import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
 import { Html, Line } from '@react-three/drei'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
@@ -43,6 +43,7 @@ const DRAW_TOOLS = new Set([
   'site.draw',
   'copy.place',
   'copy',
+  'move',
   'underlay.calibrate',
   'underlay.move',
 ])
@@ -618,6 +619,16 @@ function CopyPreview() {
   const copyIds = useCopyTool((s) => s.ids)
   const preview = useMemo(() => {
     if (!snapCursor) return []
+    if (activeToolId === 'move') {
+      if (copyPhase !== 'place' || !copyBase) return []
+      const moved = movedPreview(copyIds, elements, snapCursor[0] - copyBase[0], snapCursor[1] - copyBase[1])
+      const ids = new Set(moved.map((e) => e.id))
+      return moved.map((el) => ({
+        ...el,
+        id: `${el.id}__copy`,
+        relations: el.relations.hostId && ids.has(el.relations.hostId) ? { ...el.relations, hostId: `${el.relations.hostId}__copy` } : el.relations,
+      }))
+    }
     let clip: { ids: string[]; anchor: Vec2 } | null = null
     if (activeToolId === 'copy.place') clip = getClipboard()
     else if (activeToolId === 'copy' && copyPhase === 'place' && copyBase) clip = { ids: copyIds, anchor: copyBase }
@@ -642,7 +653,7 @@ function CopyPreview() {
   return (
     <>
       <PreviewElements list={preview} />
-      {activeToolId === 'copy' && copyBase && snapCursor && <CopyDimension from={copyBase} to={snapCursor} />}
+      {(activeToolId === 'copy' || activeToolId === 'move') && copyBase && snapCursor && <CopyDimension from={copyBase} to={snapCursor} />}
     </>
   )
 }
@@ -681,12 +692,13 @@ function CopyDimension({ from, to }: { from: Vec2; to: Vec2 }) {
 /** While picking what to copy: the select tool works as usual, this bar confirms. */
 function CopyPrompt() {
   const phase = useCopyTool((s) => s.phase)
+  const mode = useCopyTool((s) => s.mode)
   const count = useEditorStore((s) => s.selectedIds.length)
   if (phase !== 'pick') return null
   return (
     <div className="pointer-events-auto absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white px-4 py-2 text-sm shadow-[var(--shadow-md)]">
       <span>
-        <b>Copiar:</b> selecione os itens (clique, Ctrl+clique ou janela) ·{' '}
+        <b>{mode === 'move' ? 'Mover' : 'Copiar'}:</b> selecione os itens (clique, Ctrl+clique ou janela) ·{' '}
         <span className="text-[var(--color-text-muted)]">{count} selecionado(s)</span>
       </span>
       <button
@@ -792,10 +804,13 @@ function ViewportHints() {
   const footingPreset = useEditorStore((s) => s.footingPreset)
   const alignRef = useAlignStore((s) => s.reference)
   const copyPhaseHint = useCopyTool((s) => s.phase)
+  const copyMode = useCopyTool((s) => s.mode)
   const copyHint =
     copyPhaseHint === 'place'
-      ? 'Clique onde fica a cópia (encaixa nos cantos, meios e centros) · cada clique faz mais uma · Esc termina'
-      : 'Copiar: clique no ponto de partida (ex.: centro ou canto do pilar) · Esc cancela'
+      ? copyMode === 'move'
+        ? 'Clique no destino (encaixa nos cantos, meios e centros; trava na horizontal/vertical) · Esc cancela'
+        : 'Clique onde fica a cópia (encaixa nos cantos, meios e centros) · cada clique faz mais uma · Esc termina'
+      : `${copyMode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, centro ou canto do pilar) · Esc cancela`
   const underlayFirst = useUnderlayTool((s) => s.first) != null
   const plan = useEditorStore((s) => s.viewMode === 'planta')
   const alignHint = alignRef
@@ -857,6 +872,7 @@ function ViewportHints() {
           ? 'Agora clique onde esse ponto deve ficar (encaixa nos elementos) · Esc cancela'
           : 'Mover base: clique num ponto do PDF (ex.: canto de um pilar)'
       case 'copy':
+      case 'move':
         return copyHint
       case 'copy.place':
         return 'Clique onde quer cada cópia (encaixa na grade e nos cantos) · Esc termina'

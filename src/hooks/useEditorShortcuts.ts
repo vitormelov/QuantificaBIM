@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { rotateSelection90 } from '@/modules/structure/connections'
-import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, useCopyTool } from '@/modules/copy'
+import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, startMove, useCopyTool } from '@/modules/copy'
 
 let lastA = 0
 let lastC = 0
+let lastM = 0
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -39,7 +40,7 @@ export function useEditorShortcuts() {
       // Copies: Ctrl+D starts Copiar on the selection; Ctrl+C / Ctrl+V paste by clicking.
       if (mod && e.key.toLowerCase() === 'd') {
         e.preventDefault()
-        startCopy()
+        startCopy('copy')
         return
       }
       if (mod && e.key.toLowerCase() === 'c') {
@@ -104,7 +105,17 @@ export function useEditorShortcuts() {
       }
       if (e.key.toLowerCase() === 'o' && performance.now() - lastC < 600) {
         lastC = 0
-        startCopy()
+        startCopy('copy')
+        return
+      }
+      // MV (like Revit): Mover
+      if (e.key.toLowerCase() === 'm') {
+        lastM = performance.now()
+        return
+      }
+      if (e.key.toLowerCase() === 'v' && performance.now() - lastM < 600) {
+        lastM = 0
+        startMove()
         return
       }
       // AA (like Revit's AL): Alinhar

@@ -24,7 +24,7 @@ const CHAIN = new Set(['wall.draw', 'beam.draw', 'floor.draw', 'slab.draw', 'sit
 /** Where the current operation starts from, if any. */
 export function axisReference(): Vec2 | null {
   const s = useEditorStore.getState()
-  if (s.activeToolId === 'copy') {
+  if (s.activeToolId === 'copy' || s.activeToolId === 'move') {
     const c = useCopyTool.getState()
     return c.phase === 'place' ? c.base : null
   }

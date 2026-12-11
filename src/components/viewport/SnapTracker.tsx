@@ -23,6 +23,7 @@ const SNAP_TOOLS = new Set([
   'underlay.move',
   'copy.place',
   'copy',
+  'move',
 ])
 
 const hit = new THREE.Vector3()
