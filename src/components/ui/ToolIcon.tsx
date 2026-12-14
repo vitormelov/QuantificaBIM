@@ -439,7 +439,68 @@ const MAP = {
   'excavation-poly': IconExcavationPoly,
 } as const
 
+/** Glyphs of the installation systems (points); runs get the pipe icon in the system's colour */
+const MEP_GLYPH: Record<string, string> = {
+  eletrica: 'M13 3L6 13h5l-1 8 7-10h-5l1-8z',
+  hidraulica: 'M12 3s-6 7-6 11a6 6 0 0012 0c0-4-6-11-6-11z',
+  sanitario: 'M7 4h10v5a5 5 0 01-10 0V4zM9 14l-1 6h8l-1-6',
+  pluvial: 'M7 13a4 4 0 010-8 5 5 0 019.6 1.5A3.5 3.5 0 0117 13H7zM9 16l-1 3M13 16l-1 3M17 16l-1 3',
+  climatizacao: 'M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9M10 4l2 2 2-2M10 20l2-2 2 2',
+  cftv: 'M3 8h12l4-3v10l-4-3H3V8zM7 12v5M5 17h4',
+  incendio: 'M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-3 2-4 2-6 1 1 2 2 2 3 1-2 1-4 1-7z',
+  som: 'M4 9h4l5-4v14l-5-4H4V9zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11',
+  dados: 'M12 4v6M5 20v-4h14v4M12 10v6M9 4h6v4H9zM3 20h4M10 20h4M17 20h4',
+  spda: 'M12 2v14M9 5l3-3 3 3M8 22l4-6 4 6M6 22h12',
+  gas: 'M9 21h6M10 3h4v3h-4zM8 6h8v15H8zM10 10h4',
+  seguranca: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6l8-3z',
+}
+const MEP_COLORS: Record<string, string> = {
+  eletrica: '#f59e0b', hidraulica: '#2563eb', sanitario: '#92400e', pluvial: '#0891b2', climatizacao: '#0d9488', cftv: '#4f46e5',
+  incendio: '#dc2626', som: '#9333ea', dados: '#16a34a', spda: '#57534e', gas: '#ca8a04', seguranca: '#db2777',
+}
+
+function MepIcon({ name }: { name: string }) {
+  const run = name.startsWith('mep-run-')
+  const sys = name.replace(/^mep-(run-)?/, '')
+  const color = MEP_COLORS[sys] ?? 'currentColor'
+  return (
+    <svg {...base} stroke={color}>
+      {run ? (
+        <>
+          <path d="M3 9h12a3 3 0 013 3v9M3 15h9a0 0 0 010 0v6" />
+          <path d="M3 9v6M12 21h6" />
+        </>
+      ) : (
+        <path d={MEP_GLYPH[sys] ?? 'M12 12m-6 0a6 6 0 1012 0a6 6 0 10-12 0'} />
+      )}
+    </svg>
+  )
+}
+
+function IconPaving({ poly }: { poly?: boolean }) {
+  return (
+    <svg {...base}>
+      {poly ? <path d="M4 7l7-3 9 4-2 11-12 1z" /> : <rect x="3.5" y="6" width="17" height="12" rx="1" />}
+      <path d="M8 10h.01M12 12h.01M16 10h.01M9 15h.01M14 15h.01" strokeWidth={2.4} />
+    </svg>
+  )
+}
+
 export function ToolIcon({ name, className = '' }: { name: string; className?: string }) {
+  if (name === 'paving' || name === 'paving-poly') {
+    return (
+      <span className={`inline-flex h-7 w-7 items-center justify-center ${className}`}>
+        <IconPaving poly={name === 'paving-poly'} />
+      </span>
+    )
+  }
+  if (name.startsWith('mep-')) {
+    return (
+      <span className={`inline-flex h-7 w-7 items-center justify-center ${className}`}>
+        <MepIcon name={name} />
+      </span>
+    )
+  }
   const Cmp = MAP[name as keyof typeof MAP] ?? IconEdit
   return (
     <span className={`inline-flex h-7 w-7 items-center justify-center ${className}`}>

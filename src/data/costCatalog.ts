@@ -1,4 +1,7 @@
 import type { Composicao, Insumo, InsumoType, PackageId } from '@/types'
+import { MEP_SYSTEMS, MEP_SYSTEM_IDS, mepCatalog } from '@/data/mepCatalog'
+
+const MEP = mepCatalog()
 
 const ORIGIN = 'SEINFRA (fictício)'
 
@@ -116,6 +119,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'MA.097', description: 'Porta de tapume metálica 0,90 × 2,10 m com batente e ferragens', unit: 'un', type: 'material', price: 520.0 },
   { code: 'EQ.024', description: 'Motosserra', unit: 'h', type: 'equipamento', price: 14.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
+  ...MEP.insumos,
 ]
 
 /** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
@@ -803,13 +807,15 @@ export const COMPOSICOES: Composicao[] = [
     unit: 'm²',
     items: [c('MA.063', 0.6), c('MA.064', 0.02), c('MO.003', 0.15), c('MO.002', 0.15)],
   },
+  ...MEP.composicoes,
 ]
 
 export const PACKAGE_LABELS: Record<PackageId, string> = {
   terreno: 'Canteiro',
   terraplenagem: 'Terraplenagem',
-  arquitetura: 'Arquitetura',
   estrutural: 'Estrutural',
+  arquitetura: 'Arquitetura',
+  instalacoes: 'Instalações',
 }
 
 /** Budget categories: label, package and display order */
@@ -828,6 +834,7 @@ export const CATEGORIES: { id: string; label: string; pkg: PackageId }[] = [
   { id: 'forro', label: 'Forros', pkg: 'arquitetura' },
   { id: 'porta', label: 'Portas', pkg: 'arquitetura' },
   { id: 'janela', label: 'Janelas', pkg: 'arquitetura' },
+  ...MEP_SYSTEM_IDS.map((id) => ({ id: `inst_${id}`, label: MEP_SYSTEMS[id].label, pkg: 'instalacoes' as PackageId })),
 ]
 
 export const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(

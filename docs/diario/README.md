@@ -222,6 +222,38 @@ planta. O corte mostra de uma vez onde está cada pavimento e até onde vai a es
 
 ---
 
+## Capítulo 7 — Chegam as instalações (14/12/2026, noite)
+
+**O que entrou:**
+- **Pacote Instalações**, com 12 sistemas: elétrica, hidráulica (água fria e quente),
+  sanitário, águas pluviais, climatização, CFTV, combate a incêndio, sonorização,
+  telefonia e dados, SPDA e aterramento, gás, e alarme/interfone/controle de acesso.
+- Cada sistema tem **trechos** (eletroduto, tubo, cabo), desenhados como parede e cobrados
+  por metro, e **pontos** (tomada, registro, split, câmera, extintor, sprinkler…), com um
+  clique e cobrados por unidade. Cada um tem sua altura do piso. Um trecho com altura
+  diferente no fim vira prumada.
+- **Abas na ordem da obra:** Canteiro, Terraplenagem, Estrutural, Arquitetura,
+  Instalações.
+- **Completo com chaves por pacote:** cada pacote pode ser desligado. O que está desligado
+  some de verdade: não aparece, não é clicado e não atrai o snap.
+- **Calçada / área de brita** no Arruamento do canteiro: retangular ou irregular, em brita
+  compactada, lastro de brita, concreto ou terra compactada.
+
+**Por que importa:** instalações costumam entrar no orçamento como porcentagem da obra.
+Desenhando, cada tomada e cada metro de tubo vira quantidade.
+
+**Gancho:** "Quantas tomadas tem a sua obra? O orçamento sabe, porque elas foram desenhadas."
+
+**Números do teste:** tomada alta R$ 57,43; ponto de luz com luminária LED R$ 116,24;
+3,89 m de eletroduto 25 mm com fiação R$ 62,06; calçada de brita de 4,39 m² R$ 88,79.
+
+| Cena | Arquivo |
+|---|---|
+| Eletroduto no teto, ponto de luz e tomada, com o painel | [instalações](imagens/2026-12-14-instalacoes-eletrica.jpg) |
+| Completo com as chaves de pacotes | [pacotes](imagens/2026-12-14-completo-pacotes.jpg) |
+
+---
+
 ## Ideias de série de posts
 
 1. **"Construindo um software de orçamento em público"** — post de abertura: o problema
@@ -364,3 +396,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Barracões detalhados, depósito de cimento, tapume/portões com aparência do material e portão arrastável |
 | 14/12/2026 | Zoom que não trava de perto: a câmera avança na direção do cursor |
 | 14/12/2026 | Prévia translúcida no cursor, pavimentos com nome e subsolo, escavação por níveis e cortes |
+| 14/12/2026 | Pacote Instalações (12 sistemas), abas reordenadas, chaves de pacotes no Completo e calçada/área de brita |

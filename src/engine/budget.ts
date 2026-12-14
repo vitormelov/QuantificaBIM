@@ -66,7 +66,7 @@ export function groupBudget(lineItems: QuantityLineItem[]): BudgetGroup[] {
 
 /** Package → category → composition, in construction order (terreno, estrutural, arquitetura). */
 export function groupByPackage(lineItems: QuantityLineItem[]): PackageGroup[] {
-  const pkgs: PackageId[] = ['terreno', 'terraplenagem', 'estrutural', 'arquitetura']
+  const pkgs: PackageId[] = ['terreno', 'terraplenagem', 'estrutural', 'arquitetura', 'instalacoes']
   return pkgs
     .map((pkg) => {
       const categories = groupBudget(lineItems.filter((i) => packageOfCategory(i.category) === pkg))

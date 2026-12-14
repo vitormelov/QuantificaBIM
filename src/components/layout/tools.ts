@@ -1,4 +1,21 @@
 import type { ModelWorkspaceId } from '@/types'
+import { MEP_SYSTEMS, MEP_SYSTEM_IDS, mepPointToolId, mepRunToolId, type MepPointKind, type MepRunKind, type MepSystemId } from '@/data/mepCatalog'
+
+/** Short toolbar names of the installation systems */
+const MEP_SHORT: Record<MepSystemId, string> = {
+  eletrica: 'Elétrica',
+  hidraulica: 'Hidráulica',
+  sanitario: 'Sanitário',
+  pluvial: 'Pluvial',
+  climatizacao: 'Climatiz.',
+  cftv: 'CFTV',
+  incendio: 'Incêndio',
+  som: 'Som',
+  dados: 'Dados',
+  spda: 'SPDA',
+  gas: 'Gás',
+  seguranca: 'Segurança',
+}
 
 export interface ToolEntry {
   id: string
@@ -22,6 +39,23 @@ export function rememberGroupTool(group: ToolEntry, toolId: string) {
 
 /** Toolbar per package; the number key shortcut is the 1-based position. */
 export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
+  // One group per system: its runs (drawn segment by segment) and then its points.
+  instalacoes: [
+    { id: 'select', label: 'Selecionar', icon: 'select' },
+    ...MEP_SYSTEM_IDS.map((s) => ({
+      id: `group.mep.${s}`,
+      label: MEP_SHORT[s],
+      icon: `mep-${s}`,
+      children: [
+        ...(MEP_SYSTEMS[s].runs as MepRunKind[]).map((r) => ({ id: mepRunToolId(s, r.id), label: `${r.label} (trecho a trecho)`, icon: `mep-run-${s}` })),
+        ...(MEP_SYSTEMS[s].points as MepPointKind[]).map((p) => ({ id: mepPointToolId(s, p.id), label: p.label, icon: `mep-${s}` })),
+      ],
+    })),
+    { id: 'measure', label: 'Medir', icon: 'measure' },
+    { id: 'delete', label: 'Apagar', icon: 'delete' },
+    { id: 'copy', label: 'Copiar', icon: 'copy' },
+    { id: 'move', label: 'Mover', icon: 'move' },
+  ],
   // Everything together: editing tools only (drawing stays in each discipline).
   completo: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
@@ -89,7 +123,16 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
         { id: 'spot.bicicleta', label: 'Vaga de bicicleta', icon: 'spot-bicicleta' },
       ],
     },
-    { id: 'road.draw', label: 'Arruamento', icon: 'road' },
+    {
+      id: 'group.arruamento',
+      label: 'Arruamento',
+      icon: 'road',
+      children: [
+        { id: 'road.draw', label: 'Arruamento (trecho a trecho)', icon: 'road' },
+        { id: 'paving.rect', label: 'Calçada / área de brita retangular', icon: 'paving' },
+        { id: 'paving.draw', label: 'Calçada / área de brita irregular', icon: 'paving-poly' },
+      ],
+    },
     { id: 'locacao.rect', label: 'Locação', icon: 'locacao' },
     { id: 'measure', label: 'Medir', icon: 'measure' },
     { id: 'delete', label: 'Apagar', icon: 'delete' },

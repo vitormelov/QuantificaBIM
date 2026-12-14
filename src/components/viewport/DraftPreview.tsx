@@ -5,11 +5,12 @@ import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
 import type { Vec2 } from '@/types'
 import { DIM_FIELDS, dimKind, typedPoint, useDimInput } from '@/modules/dimInput'
+import { MEP_RUN_TOOL_IDS } from '@/data/mepCatalog'
 
 const noRaycast = () => null
 const ACCENT = '#2563eb'
-const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw'])
-const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw', 'road.draw', 'tapume.draw', 'wall.draw', 'beam.draw'])
+const POLYGON_TOOLS = new Set(['paving.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw'])
+const CHAIN_TOOLS = new Set(['paving.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw', 'road.draw', 'tapume.draw', ...MEP_RUN_TOOL_IDS, 'wall.draw', 'beam.draw'])
 
 function DimLabel({
   at,
@@ -92,7 +93,7 @@ export function DraftPreview() {
         ? lastDraft
         : null
 
-  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' || activeToolId === 'excavation.rect' || activeToolId === 'locacao.rect' || activeToolId === 'yard.estacionamento' ? draftVertices[0] : undefined
+  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' || activeToolId === 'excavation.rect' || activeToolId === 'paving.rect' || activeToolId === 'locacao.rect' || activeToolId === 'yard.estacionamento' ? draftVertices[0] : undefined
   const roomRect = roomCorner && snapCursor ? rectangleFromCorners(roomCorner, snapCursor) : null
 
   return (

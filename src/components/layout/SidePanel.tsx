@@ -773,9 +773,18 @@ function QuickStart() {
         </p>
       ) : pkg === 'completo' ? (
         <p>
-          <b>Completo</b>: terreno, arquitetura e estrutura juntos, tudo sólido. Dá para selecionar,
-          medir, alinhar, copiar, mover e apagar qualquer objeto; para desenhar, use a aba da
-          disciplina.
+          <b>Completo</b>: todos os pacotes juntos, tudo sólido. Os botões <b>Pacotes</b> no alto
+          desligam o que você não quer ver (some da vista). Dá para selecionar, medir, alinhar,
+          copiar, mover e apagar qualquer objeto; para desenhar, use a aba da disciplina.
+        </p>
+      ) : pkg === 'instalacoes' ? (
+        <p>
+          Cada botão é um sistema: <b>Elétrica</b>, <b>Hidráulica</b>, <b>Sanitário</b>,{' '}
+          <b>Pluvial</b>, <b>Climatização</b>, <b>CFTV</b>, <b>Incêndio</b>, <b>Som</b>,{' '}
+          <b>Dados</b>, <b>SPDA</b>, <b>Gás</b> e <b>Segurança</b>. No menu de cada um: os{' '}
+          <b>trechos</b> (eletroduto, tubo, cabo), desenhados como parede, e os <b>pontos</b>{' '}
+          (tomada, registro, câmera, extintor…), com um clique. A altura do piso fica no painel;
+          um trecho com altura diferente no fim vira prumada.
         </p>
       ) : pkg === 'estrutural' ? (
         <p>

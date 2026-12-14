@@ -61,6 +61,11 @@ export function BudgetView() {
     { label: 'Formas', value: formatArea(sumCode(lines, (c) => c.startsWith('05.002.'))) },
     { label: 'Escavação', value: `${formatNumber(sumCode(lines, (c) => c === '03.001.001'))} m³` },
   ]
+  const instLines = lines.filter((l) => l.code.startsWith('10.'))
+  const instStats = [
+    { label: 'Pontos', value: `${formatNumber(instLines.filter((l) => l.unit === 'un').reduce((a, l) => a + l.quantity, 0), 0)} un` },
+    { label: 'Tubos e eletrodutos', value: formatLength(instLines.filter((l) => l.unit === 'm').reduce((a, l) => a + l.quantity, 0)) },
+  ]
   const archStats = [
     { label: 'Pisos', value: formatArea(summary.floorsArea) },
     { label: 'Paredes', value: formatArea(summary.wallsArea) },
@@ -124,7 +129,7 @@ export function BudgetView() {
           </div>
         </header>
 
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           <PackageCard
             title="Canteiro"
             value={byPkg('terreno')}
@@ -152,6 +157,13 @@ export function BudgetView() {
             total={summary.directTotal}
             stats={archStats}
             onOpen={() => setActivePackage('arquitetura')}
+          />
+          <PackageCard
+            title="Instalações"
+            value={byPkg('instalacoes')}
+            total={summary.directTotal}
+            stats={instStats}
+            onOpen={() => setActivePackage('instalacoes')}
           />
           <div className="flex flex-col rounded-[var(--radius-lg)] border border-[var(--color-accent)] bg-[var(--color-accent-soft)] p-4">
             <Line label="Custo direto" value={formatCurrency(summary.directTotal)} />

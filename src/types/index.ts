@@ -128,7 +128,7 @@ export interface Project {
 
 /** Modeling packages ("disciplinas"); the budget has its own view */
 /** 'terreno' is shown as Canteiro */
-export type PackageId = 'terreno' | 'terraplenagem' | 'arquitetura' | 'estrutural'
+export type PackageId = 'terreno' | 'terraplenagem' | 'estrutural' | 'arquitetura' | 'instalacoes'
 /** 'completo': every discipline together, all solid (none shown as translucent context). */
 export type WorkspaceId = PackageId | 'completo' | 'orcamento'
 /** Workspaces that show the model (everything but the budget). */

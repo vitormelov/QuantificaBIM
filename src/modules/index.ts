@@ -26,6 +26,8 @@ import { segmentCoveredByWall } from '@/geometry/wall'
 import { useEditorStore, type NewElement } from '@/store/editorStore'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import type { Vec2 } from '@/types'
+import { mepPointModule, mepRunModule } from '@/modules/mep'
+import { pavingModule } from '@/modules/site/paving'
 
 /** Minimum room side (m) */
 const MIN_ROOM_SIDE = 0.5
@@ -138,6 +140,9 @@ export function registerAllModules() {
   registry.register(ceilingModule)
   registry.register(doorModule)
   registry.register(windowModule)
+  registry.register(mepPointModule)
+  registry.register(pavingModule)
+  registry.register(mepRunModule)
   registry.register(footingModule)
   registry.register(columnModule)
   registry.register(beamModule)

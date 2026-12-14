@@ -1,5 +1,6 @@
 import type { ElementRecord, Level, ViewRange } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
+import { registry } from '@/engine/registry'
 import { getElementWorldElevation } from '@/utils/levels'
 import { columnHeight } from '@/modules/structure/column'
 
@@ -112,6 +113,8 @@ export function verticalExtent(el: ElementRecord, levels: Level[]): [number, num
       return [y, y + n(p.height, 2.2)]
     case 'tree':
       return [y, y + 3]
+    case 'paving':
+      return [y, y + 0.1]
     case 'excavation':
       return [y - n(p.depth, 1), y]
     case 'floor':
@@ -147,9 +150,18 @@ export function planVisibility(
   return 'ghost'
 }
 
-/** Visibility in the current view (always normal in 3D). */
+/** True when the element's package is switched off in the Completo workspace. */
+export function packageOff(el: ElementRecord): boolean {
+  const s = useEditorStore.getState()
+  if (s.activePackage !== 'completo' || s.hiddenPackages.length === 0) return false
+  const pkg = registry.get(el.type)?.package
+  return !!pkg && s.hiddenPackages.includes(pkg)
+}
+
+/** Visibility in the current view (always normal in 3D, unless its package is off). */
 export function visibilityNow(el: ElementRecord): PlanVisibility {
   const s = useEditorStore.getState()
+  if (packageOff(el)) return 'hidden'
   if (s.viewMode !== 'planta') return 'normal'
   return planVisibility(el, s.levels, s.activeLevelId, viewRangeOf(s.activeLevelId, s.levels, s.viewRanges))
 }

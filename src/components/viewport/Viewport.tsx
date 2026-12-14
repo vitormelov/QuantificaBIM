@@ -34,6 +34,7 @@ import type { ElementRecord, Vec2, Vec3 } from '@/types'
 import { useSiteLabels } from '@/modules/site/SiteLabel'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 import { SectionLevels } from '@/components/viewport/SectionLevels'
+import { PackageToggles } from '@/components/viewport/PackageToggles'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -392,6 +393,7 @@ function SceneContent() {
   const activeLevelId = useEditorStore((s) => s.activeLevelId)
   const levels = useEditorStore((s) => s.levels)
   const hiddenTypes = useEditorStore((s) => s.hiddenTypes)
+  const hiddenPackages = useEditorStore((s) => s.hiddenPackages)
   const activePackage = useEditorStore((s) => s.activePackage)
   const activeLevel = levels.find((l) => l.id === activeLevelId) ?? levels[0]
   const activeY = activeLevel?.elevation ?? 0
@@ -462,6 +464,8 @@ function SceneContent() {
     const range = viewRangeOf(activeLevelId, levels, viewRanges)
     return elements.map((el) => {
       if (hiddenTypes.includes(el.type)) return null
+      // Completo: a package switched off is not drawn at all.
+      if (activePackage === 'completo' && hiddenPackages.includes(registry.get(el.type)?.package ?? 'terreno')) return null
       const mod = registry.get(el.type)
       if (!mod) return null
       const Render = mod.Render
@@ -487,7 +491,7 @@ function SceneContent() {
         />
       )
     })
-  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage, plan, levels, activeLevelId, viewRanges])
+  }, [elements, selectedIds, onElementSelect, hiddenTypes, hiddenPackages, levelElevation, activeY, activePackage, plan, levels, activeLevelId, viewRanges])
 
   return (
     <>
@@ -994,6 +998,7 @@ export function Viewport() {
         <SceneContent />
       </Canvas>
       <ViewControls />
+      <PackageToggles />
       <ViewportHints />
     </div>
   )
@@ -1204,6 +1209,14 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Locação: clique no primeiro canto do gabarito (em volta da construção)'
           : 'Clique no canto oposto · Tab digita as medidas · Esc cancela'
+      case 'paving.rect':
+        return draftVertices.length === 0
+          ? 'Calçada / área de brita: clique no primeiro canto'
+          : 'Clique no canto oposto · Tab digita as medidas · o revestimento (brita, concreto…) fica no painel · Esc cancela'
+      case 'paving.draw':
+        return draftVertices.length === 0
+          ? 'Calçada / área de brita: clique nos cantos. Feche no primeiro ponto.'
+          : `${draftVertices.length} vértices — clique no início para fechar · Tab digita o comprimento · Esc cancela`
       case 'excavation.rect':
         return draftVertices.length === 0
           ? 'Escavação: clique no primeiro canto da área a escavar'
@@ -1238,6 +1251,12 @@ function ViewportHints() {
       case 'delete':
         return 'Clique em um elemento para apagar'
       default:
+        if (activeToolId.startsWith('mep.'))
+          return activeToolId.includes('.run.')
+            ? draftVertices.length === 0
+              ? 'Trecho de instalação: clique no início · os próximos cliques continuam o trecho · Esc termina'
+              : 'Clique para continuar · Tab digita o comprimento · altura (e prumada) no painel · Esc termina'
+            : 'Clique onde fica o ponto (quantos quiser) · a altura do piso fica no painel · Esc termina'
         return corte
           ? 'Corte · cada linha tracejada é um pavimento, com sua cota · Botão direito ou meio: arrastar · Scroll: zoom · 3D ou Planta para voltar a desenhar'
           : plan

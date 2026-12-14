@@ -14,8 +14,9 @@ import type { WorkspaceId } from '@/types'
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
   { id: 'terreno', label: 'Canteiro', dot: 'bg-lime-500' },
   { id: 'terraplenagem', label: 'Terraplenagem', dot: 'bg-amber-700' },
-  { id: 'arquitetura', label: 'Arquitetura', dot: 'bg-sky-500' },
   { id: 'estrutural', label: 'Estrutural', dot: 'bg-slate-500' },
+  { id: 'arquitetura', label: 'Arquitetura', dot: 'bg-sky-500' },
+  { id: 'instalacoes', label: 'Instalações', dot: 'bg-orange-500' },
   { id: 'completo', label: 'Completo', dot: 'bg-gradient-to-br from-lime-500 via-amber-600 to-slate-500' },
   { id: 'orcamento', label: 'Orçamento', dot: 'bg-emerald-500' },
 ]

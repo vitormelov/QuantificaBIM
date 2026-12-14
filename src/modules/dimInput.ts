@@ -5,6 +5,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { resetDrawGuard } from '@/utils/drawGuard'
 import type { ToolPointerEvent } from '@/engine/types'
 import type { Vec2 } from '@/types'
+import { MEP_RUN_TOOL_IDS } from '@/data/mepCatalog'
 
 /*
  * Typed dimensions while drawing (like Revit's temporary dimensions): with a drawing in
@@ -13,9 +14,9 @@ import type { Vec2 } from '@/types'
  */
 
 /** Two corners: width (X) and depth (Y). */
-const RECT_TOOLS = new Set(['site.rect', 'room.draw', 'excavation.rect', 'locacao.rect', 'yard.estacionamento'])
+const RECT_TOOLS = new Set(['paving.rect', 'site.rect', 'room.draw', 'excavation.rect', 'locacao.rect', 'yard.estacionamento'])
 /** Segment from the last point: its length. */
-const CHAIN_TOOLS = new Set(['wall.draw', 'beam.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'road.draw', 'tapume.draw', 'locacao.draw'])
+const CHAIN_TOOLS = new Set(['paving.draw', 'wall.draw', 'beam.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'road.draw', 'tapume.draw', ...MEP_RUN_TOOL_IDS, 'locacao.draw'])
 
 export type DimKind = 'rect' | 'chain'
 

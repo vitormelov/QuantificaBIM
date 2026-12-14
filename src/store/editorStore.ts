@@ -22,6 +22,7 @@ import {
   type Underlay,
   type ViewRange,
   type WorkspaceId,
+  type PackageId,
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
 import {
@@ -74,6 +75,9 @@ export interface EditorState {
   cameraCommand: CameraCommand | null
   /** 'planta': orthographic view straight down (planta baixa) · '3d': perspective */
   viewMode: '3d' | 'planta' | 'corte'
+  /** Packages switched off in the Completo workspace: not drawn, not clickable, no snaps */
+  hiddenPackages: PackageId[]
+  togglePackageHidden: (pkg: PackageId) => void
   sectionDir: SectionDir
   openSection: (dir: SectionDir) => void
   hiddenTypes: string[]
@@ -198,6 +202,26 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   cameraDistance: 30,
   cameraCommand: null,
   viewMode: '3d',
+  hiddenPackages: (() => {
+    try {
+      return JSON.parse(localStorage.getItem('quantifica.hiddenPackages') ?? '[]') as PackageId[]
+    } catch {
+      return []
+    }
+  })(),
+  togglePackageHidden: (pkg) => {
+    const cur = get().hiddenPackages
+    const next = cur.includes(pkg) ? cur.filter((p) => p !== pkg) : [...cur, pkg]
+    localStorage.setItem('quantifica.hiddenPackages', JSON.stringify(next))
+    const hidden = new Set(next)
+    // what can no longer be seen can no longer stay selected
+    const selectedIds = get().selectedIds.filter((id) => {
+      const el = get().elements.find((e) => e.id === id)
+      const p = el && registry.get(el.type)?.package
+      return !p || !hidden.has(p)
+    })
+    set({ hiddenPackages: next, selectedIds })
+  },
   sectionDir: 'A',
   hiddenTypes: [],
   notice: null,
