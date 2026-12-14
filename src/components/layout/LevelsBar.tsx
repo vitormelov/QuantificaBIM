@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useEditorStore } from '@/store/editorStore'
-import { MAX_LEVELS } from '@/utils/levels'
+import { defaultLevelName, MAX_LEVELS } from '@/utils/levels'
 import { formatNumber } from '@/utils/format'
 import { NumberField } from '@/components/ui/fields'
 import { UnderlayImportButton } from '@/components/layout/UnderlayImport'
@@ -63,6 +63,60 @@ function Leaf({
 }
 
 /**
+ * New level: its name and whether it goes on top or below the térreo (subsolo). A name
+ * starting with "-" (e.g. "-1" or "-1 Garagem") also means below the térreo.
+ */
+function NewLevelForm({ onCreate, onCancel }: { onCreate: (name: string, below: boolean) => void; onCancel: () => void }) {
+  const levels = useEditorStore((s) => s.levels)
+  const [name, setName] = useState('')
+  const [below, setBelow] = useState(false)
+  const minus = name.trim().startsWith('-')
+  const down = below || minus
+  const edge = down ? Math.min(...levels.map((l) => l.index)) - 1 : Math.max(...levels.map((l) => l.index)) + 1
+  const submit = () => onCreate(name.trim() || defaultLevelName(edge), down)
+  return (
+    <div className="space-y-1.5 border-t border-[var(--color-border)] p-2">
+      <label className="block text-[10px] font-medium text-[var(--color-text-muted)]">
+        Nome do pavimento
+        <input
+          autoFocus
+          value={name}
+          placeholder={defaultLevelName(edge)}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation()
+            if (e.key === 'Enter') submit()
+            if (e.key === 'Escape') onCancel()
+          }}
+          className={smallInput}
+        />
+      </label>
+      <div className="flex gap-1 text-[11px]">
+        {[false, true].map((b) => (
+          <button
+            key={String(b)}
+            type="button"
+            onClick={() => setBelow(b)}
+            className={`flex-1 rounded border px-1 py-1 ${down === b ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'border-[var(--color-border)] text-[var(--color-text-muted)]'}`}
+          >
+            {b ? '↓ Abaixo do térreo' : '↑ Acima'}
+          </button>
+        ))}
+      </div>
+      {minus && <p className="text-[10px] text-[var(--color-text-muted)]">Nome com "−": vai abaixo do térreo (subsolo).</p>}
+      <div className="flex gap-1">
+        <button type="button" onClick={submit} className="flex-1 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-2 py-1.5 text-[11px] font-semibold text-white">
+          Criar
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-[11px] text-[var(--color-text-muted)]">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Navegador de projeto (like Revit's Project Browser): floor plans per level, the 3D view
  * and the levels themselves. A floor plan opens that level seen straight from above.
  */
@@ -72,11 +126,14 @@ export function LevelsBar() {
   const viewMode = useEditorStore((s) => s.viewMode)
   const setActiveLevelId = useEditorStore((s) => s.setActiveLevelId)
   const requestCamera = useEditorStore((s) => s.requestCamera)
+  const sectionDir = useEditorStore((s) => s.sectionDir)
+  const openSection = useEditorStore((s) => s.openSection)
   const addPavement = useEditorStore((s) => s.addPavement)
   const removeTopPavement = useEditorStore((s) => s.removeTopPavement)
   const updateLevel = useEditorStore((s) => s.updateLevel)
   const [collapsed, setCollapsed] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
   const underlays = useEditorStore((s) => s.underlays)
   const selectedUnderlayId = useEditorStore((s) => s.selectedUnderlayId)
   const selectUnderlay = useEditorStore((s) => s.selectUnderlay)
@@ -84,6 +141,7 @@ export function LevelsBar() {
 
   const sorted = [...levels].sort((a, b) => b.index - a.index)
   const active = levels.find((l) => l.id === activeLevelId)
+  const removable = !!active && active.index !== 0 && (active.id === sorted[0]?.id || active.id === sorted[sorted.length - 1]?.id)
 
   const openPlan = (id: string) => {
     setActiveLevelId(id)
@@ -123,7 +181,7 @@ export function LevelsBar() {
         <span>
           <span className="block text-xs font-semibold tracking-tight">Navegador de projeto</span>
           <span className="block text-[10px] text-[var(--color-text-muted)]">
-            {viewMode === 'planta' ? `Planta: ${active?.name ?? '—'}` : 'Vista 3D'} · ativo: {active?.name ?? '—'}
+            {viewMode === 'planta' ? `Planta: ${active?.name ?? '—'}` : viewMode === 'corte' ? `Corte ${sectionDir}` : 'Vista 3D'} · ativo: {active?.name ?? '—'}
           </span>
         </span>
         <span className="text-[10px] text-[var(--color-text-muted)]">{collapsed ? '▼' : '▲'}</span>
@@ -146,6 +204,22 @@ export function LevelsBar() {
             </Branch>
             <Branch title="Vistas 3D">
               <Leaf icon="◈" label="3D" active={viewMode === '3d'} onClick={() => requestCamera('iso')} title="Vista 3D de todo o projeto" />
+            </Branch>
+            <Branch title="Cortes">
+              <Leaf
+                icon="⊟"
+                label="Corte A (frente)"
+                active={viewMode === 'corte' && sectionDir === 'A'}
+                onClick={() => openSection('A')}
+                title="Corte de frente: o modelo cortado ao meio, com a linha e a cota de cada pavimento"
+              />
+              <Leaf
+                icon="⊟"
+                label="Corte B (lateral)"
+                active={viewMode === 'corte' && sectionDir === 'B'}
+                onClick={() => openSection('B')}
+                title="Corte de lado: o modelo cortado ao meio, com a linha e a cota de cada pavimento"
+              />
             </Branch>
             <Branch title="Bases (PDF)">
               {underlays.map((u) => (
@@ -224,25 +298,34 @@ export function LevelsBar() {
             </div>
           )}
 
-          <div className="flex gap-1 border-t border-[var(--color-border)] p-2">
-            <button
-              type="button"
-              disabled={levels.length >= MAX_LEVELS}
-              onClick={() => addPavement()}
-              className="flex-1 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
-            >
-              + Pavimento
-            </button>
-            <button
-              type="button"
-              disabled={levels.length <= 1}
-              onClick={() => removeTopPavement()}
-              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--color-text-muted)] disabled:opacity-40"
-              title="Remover pavimento superior"
-            >
-              −
-            </button>
-          </div>
+          {creating ? (
+            <NewLevelForm
+              onCancel={() => setCreating(false)}
+              onCreate={(name, below) => {
+                if (addPavement({ name, below })) setCreating(false)
+              }}
+            />
+          ) : (
+            <div className="flex gap-1 border-t border-[var(--color-border)] p-2">
+              <button
+                type="button"
+                disabled={levels.length >= MAX_LEVELS}
+                onClick={() => setCreating(true)}
+                className="flex-1 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+              >
+                + Pavimento
+              </button>
+              <button
+                type="button"
+                disabled={!removable}
+                onClick={() => active && removeTopPavement(active.id)}
+                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--color-text-muted)] disabled:opacity-40"
+                title="Remover o pavimento ativo (só o mais alto ou o subsolo mais baixo; o térreo fica)"
+              >
+                −
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>

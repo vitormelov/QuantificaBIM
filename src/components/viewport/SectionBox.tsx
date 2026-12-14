@@ -5,6 +5,7 @@ import { Line } from '@react-three/drei'
 import * as THREE from 'three'
 import type { ElementRecord, Vec3 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
+import { sectionBounds } from '@/components/viewport/CameraRig'
 import { edgesOf } from '@/modules/align'
 import { verticalExtent } from '@/modules/viewRange'
 
@@ -85,7 +86,7 @@ export function resetSectionBox() {
 /** True when the box is cutting the 3D view and the point is outside it. */
 export function outsideSectionBox(p: THREE.Vector3): boolean {
   const st = useSectionBox.getState()
-  if (!st.enabled || useEditorStore.getState().viewMode === 'planta') return false
+  if (!st.enabled || useEditorStore.getState().viewMode !== '3d') return false
   const e = 1e-4
   return (
     p.x < st.min[0] - e ||
@@ -107,9 +108,24 @@ export function SectionBox() {
   const enabled = useSectionBox((s) => s.enabled)
   const min = useSectionBox((s) => s.min)
   const max = useSectionBox((s) => s.max)
-  const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const mode = useEditorStore((s) => s.viewMode)
+  const sectionDir = useEditorStore((s) => s.sectionDir)
+  const elements = useEditorStore((s) => s.elements)
+  const levels = useEditorStore((s) => s.levels)
   const { gl, scene } = useThree()
-  const active = enabled && !plan
+  const active = enabled && mode === '3d'
+
+  // Corte: one plane through the middle of the model removes the half facing the camera.
+  const cut = useMemo(() => {
+    if (mode !== 'corte') return null
+    const b = sectionBounds(elements, levels)
+    const c = b.min.clone().add(b.max).multiplyScalar(0.5)
+    return sectionDir === 'A'
+      ? [new THREE.Plane(new THREE.Vector3(0, 0, -1), c.z)]
+      : [new THREE.Plane(new THREE.Vector3(-1, 0, 0), c.x)]
+    // only re-cut when the view opens or the model's extent changes enough to matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, sectionDir, levels, elements.length])
 
   const planes = useMemo(
     () => [
@@ -129,7 +145,7 @@ export function SectionBox() {
 
   // Materials come and go with the elements: keep every element material pointing at the planes.
   useFrame(() => {
-    const target = active ? planes : null
+    const target = cut ?? (active ? planes : null)
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
       if (!m || !isElementObject(o)) return

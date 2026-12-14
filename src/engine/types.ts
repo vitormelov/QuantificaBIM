@@ -19,7 +19,8 @@ export interface PropertyField {
   min?: number
   max?: number
   step?: number
-  options?: { value: string; label: string }[]
+  /** Fixed choices, or built from the model (e.g. the project's levels) */
+  options?: { value: string; label: string }[] | ((element: ElementRecord) => { value: string; label: string }[])
   /** Show the field only when this returns true (e.g. cálice sizes only with cálice on) */
   showIf?: (element: ElementRecord, elements?: ElementRecord[]) => boolean
 }

@@ -15,7 +15,11 @@ export function EditorCameraControls() {
   const controlsRef = useRef<OrbitControlsImpl>(null)
   const { gl, camera } = useThree()
   const shiftRef = useRef(false)
-  const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const mode = useEditorStore((s) => s.viewMode)
+  const sectionDir = useEditorStore((s) => s.sectionDir)
+  const plan = mode === 'planta'
+  // Planta and corte are orthographic and never tilt.
+  const flat = mode !== '3d'
 
   useEffect(() => {
     const el = gl.domElement
@@ -47,7 +51,7 @@ export function EditorCameraControls() {
     const ndc = new THREE.Vector2()
     const onWheel = (e: WheelEvent) => {
       const c = controlsRef.current
-      if (!c || e.deltaY >= 0 || useEditorStore.getState().viewMode === 'planta') return
+      if (!c || e.deltaY >= 0 || useEditorStore.getState().viewMode !== '3d') return
       const cam = c.object as THREE.PerspectiveCamera
       if (!cam.isPerspectiveCamera) return
       const dist = cam.position.distanceTo(c.target)
@@ -86,9 +90,19 @@ export function EditorCameraControls() {
       {plan && (
         <OrthographicCamera makeDefault position={[0, 200, 0.001]} zoom={40} near={0.1} far={1000} />
       )}
+      {mode === 'corte' && (
+        <OrthographicCamera
+          key={sectionDir}
+          makeDefault
+          position={sectionDir === 'A' ? [0, 1.5, 200] : [200, 1.5, 0]}
+          zoom={40}
+          near={0.1}
+          far={1000}
+        />
+      )}
       <OrbitControls
         // A new camera needs new controls.
-        key={plan ? 'planta' : '3d'}
+        key={mode === 'corte' ? `corte-${sectionDir}` : mode}
         ref={controlsRef}
         makeDefault
         enableDamping
@@ -96,17 +110,17 @@ export function EditorCameraControls() {
         zoomToCursor
         rotateSpeed={0.55}
         zoomSpeed={0.9}
-        panSpeed={plan ? 1 : 0.8}
+        panSpeed={flat ? 1 : 0.8}
         screenSpacePanning
         // In planta the view never tilts: right and middle buttons pan, wheel zooms.
-        enableRotate={!plan}
+        enableRotate={!flat}
         mouseButtons={{
           LEFT: -1 as THREE.MOUSE,
           MIDDLE: THREE.MOUSE.PAN,
-          RIGHT: plan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+          RIGHT: flat ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
         }}
         minPolarAngle={0}
-        maxPolarAngle={Math.PI / 2.05}
+        maxPolarAngle={mode === 'corte' ? Math.PI / 2 : Math.PI / 2.05}
         minDistance={NEAR * 0.6}
         maxDistance={150}
         minZoom={3}

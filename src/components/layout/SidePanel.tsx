@@ -30,7 +30,7 @@ import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FI
 import { faceLayers } from '@/modules/finishes'
 import { WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
 import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
-import { excavationMeasures } from '@/modules/site/excavation'
+import { excavationMeasures, excavationLevels } from '@/modules/site/excavation'
 import { getFacilityProps, getLocacaoProps, getRoadProps } from '@/modules/site/canteiro'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures } from '@/modules/site'
@@ -202,7 +202,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
                   updateElementProps(element.id, { [field.key]: e.target.value })
                 }
               >
-                {field.options?.map((opt) => (
+                {(typeof field.options === 'function' ? field.options(element) : field.options)?.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -911,11 +911,16 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
     ]
   }
   if (element.type === 'excavation') {
-    const m = excavationMeasures(element)
+    const m = excavationMeasures(element, useEditorStore.getState().levels)
     return [
       { label: 'Área do fundo', value: formatArea(m.bottomArea) },
       ...(m.slope > 0 ? [{ label: 'Área no topo (com talude)', value: formatArea(m.topArea) }] : []),
       { label: 'Profundidade', value: formatLength(m.depth) },
+      ...(() => {
+        const lv = excavationLevels(element)
+        const c = (n: number) => `${n >= 0 ? '+' : ''}${formatNumber(n, 2)} m`
+        return [{ label: 'Cota do topo → fundo', value: `${c(lv.top)} → ${c(lv.bottom)}` }]
+      })(),
       { label: 'Volume escavado', value: `${formatNumber(m.volume, 2)} m³` },
       ...(m.destination === 'bota_fora'
         ? [{ label: `Bota-fora (+${formatNumber(m.swell, 0)}% empolamento)`, value: `${formatNumber(m.looseVolume, 2)} m³` }]

@@ -33,6 +33,7 @@ import { formatLength, formatNumber } from '@/utils/format'
 import type { ElementRecord, Vec2, Vec3 } from '@/types'
 import { useSiteLabels } from '@/modules/site/SiteLabel'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
+import { SectionLevels } from '@/components/viewport/SectionLevels'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -503,6 +504,7 @@ function SceneContent() {
       <CameraRig />
       <DraftPreview />
       <PlacementGhost />
+      <SectionLevels />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, activeY, 0]} onClick={onGroundClick}>
         <planeGeometry args={[400, 400]} />
@@ -1002,7 +1004,9 @@ function ViewControls() {
   const hiddenTypes = useEditorStore((s) => s.hiddenTypes)
   const toggleHiddenType = useEditorStore((s) => s.toggleHiddenType)
   const ceilingsHidden = hiddenTypes.includes('ceiling')
-  const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const mode = useEditorStore((s) => s.viewMode)
+  const sectionDir = useEditorStore((s) => s.sectionDir)
+  const plan = mode === 'planta'
   const sectionOn = useSectionBox((s) => s.enabled)
   const appearance = useEditorStore((s) => s.appearance)
   const setAppearance = useEditorStore((s) => s.setAppearance)
@@ -1013,7 +1017,7 @@ function ViewControls() {
 
   return (
     <div className="absolute right-4 top-4 z-20 flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white/95 p-1 shadow-[var(--shadow-md)] backdrop-blur">
-      <button type="button" className={`${btn} ${plan ? '' : on}`} onClick={() => requestCamera('iso')} title="Vista 3D">
+      <button type="button" className={`${btn} ${mode === '3d' ? on : ''}`} onClick={() => requestCamera('iso')} title="Vista 3D">
         3D
       </button>
       <button
@@ -1027,8 +1031,13 @@ function ViewControls() {
       <button type="button" className={btn} onClick={() => requestCamera('fit')} title="Enquadrar tudo (F)">
         Enquadrar
       </button>
+      {mode === 'corte' && (
+        <span className={`${btn} ${on}`} title="Corte aberto pelo navegador de projeto">
+          Corte {sectionDir}
+        </span>
+      )}
       {plan && <ViewRangeButton className={btn} />}
-      {!plan && (
+      {mode === '3d' && (
         <>
           <button
             type="button"
@@ -1108,6 +1117,7 @@ function ViewportHints() {
       : `${copyMode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, centro ou canto do pilar) · Esc cancela`
   const underlayFirst = useUnderlayTool((s) => s.first) != null
   const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const corte = useEditorStore((s) => s.viewMode === 'corte')
   const alignHint = alignRef
     ? 'Agora clique na face (paralela) do elemento que deve encostar na referência · Esc cancela'
     : 'Alinhar: clique na face de referência (ex.: borda do pilar) · atalho AA'
@@ -1228,11 +1238,13 @@ function ViewportHints() {
       case 'delete':
         return 'Clique em um elemento para apagar'
       default:
-        return plan
+        return corte
+          ? 'Corte · cada linha tracejada é um pavimento, com sua cota · Botão direito ou meio: arrastar · Scroll: zoom · 3D ou Planta para voltar a desenhar'
+          : plan
           ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
           : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: pan · Scroll: zoom'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, underlayFirst, copyHint])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, corte, underlayFirst, copyHint])
 
   const saveLabel =
     saveStatus === 'saving'

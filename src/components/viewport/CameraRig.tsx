@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { useEditorStore } from '@/store/editorStore'
+import { excavationLevels } from '@/modules/site/excavation'
 import type { ElementRecord, Level, Vec2 } from '@/types'
 
 const DURATION = 0.5
@@ -61,6 +62,26 @@ function sceneBounds(elements: ElementRecord[], levels: Level[]) {
   return { center: sphere.center, radius: Math.max(sphere.radius, 4) }
 }
 
+/** Box of the model for a section: everything drawn, every level, excavations' bottoms. */
+export function sectionBounds(elements: ElementRecord[], levels: Level[]) {
+  sceneBounds(elements, levels)
+  const box = boxCache.clone()
+  const elev = new Map(levels.map((l) => [l.id, l.elevation]))
+  for (const el of elements) {
+    if (el.type !== 'excavation') continue
+    const y = (elev.get(el.placement.levelId) ?? 0) + (el.placement.offset ?? 0)
+    for (const v of (el.props.vertices as Vec2[]) ?? []) box.expandByPoint(new THREE.Vector3(v[0], y, v[1]))
+  }
+  for (const l of levels) {
+    box.expandByPoint(new THREE.Vector3(box.min.x, l.elevation, box.min.z))
+    box.expandByPoint(new THREE.Vector3(box.min.x, l.elevation + l.height, box.min.z))
+  }
+  for (const el of elements) {
+    if (el.type === 'excavation') box.expandByPoint(new THREE.Vector3(box.min.x, excavationLevels(el, levels).bottom, box.min.z))
+  }
+  return box
+}
+
 /** Height of the plan camera above the target (orthographic: only the direction matters) */
 const PLAN_HEIGHT = 200
 
@@ -79,6 +100,32 @@ export function CameraRig() {
     if (!command || !controls) return
     const { elements, levels } = useEditorStore.getState()
     const { center, radius } = sceneBounds(elements, levels)
+
+    const st = useEditorStore.getState()
+    if (st.viewMode === 'corte' && (camera as THREE.OrthographicCamera).isOrthographicCamera) {
+      const ortho = camera as THREE.OrthographicCamera
+      const { min, max } = sectionBounds(elements, levels)
+      const target = min.clone().add(max).multiplyScalar(0.5)
+      const across = st.sectionDir === 'A'
+      const w = Math.max(across ? max.x - min.x : max.z - min.z, 4) * 1.15 + 2
+      const h = Math.max(max.y - min.y, 3) * 1.3
+      // Room on the right for the level heads (name + cota), ~170 px.
+      const LABELS = 170
+      const zoom = THREE.MathUtils.clamp(Math.min((size.width - LABELS) / w, size.height / h), 3, 600)
+      const shift = LABELS / 2 / zoom
+      if (across) target.x += shift
+      else target.z -= shift
+      tween.current = {
+        fromZoom: ortho.zoom,
+        toZoom: zoom,
+        fromPos: ortho.position.clone(),
+        toPos: target.clone().add(across ? new THREE.Vector3(0, 0, PLAN_HEIGHT) : new THREE.Vector3(PLAN_HEIGHT, 0, 0)),
+        fromTarget: controls.target.clone(),
+        toTarget: target,
+        t: 0,
+      }
+      return
+    }
 
     if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
       const ortho = camera as THREE.OrthographicCamera

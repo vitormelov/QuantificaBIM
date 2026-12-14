@@ -4,7 +4,7 @@ import { Line } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
-import type { ElementRecord, Vec2 } from '@/types'
+import type { ElementRecord, Level, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { polygonArea, polygonPerimeter, rectangleFromCorners } from '@/geometry/polygon'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
@@ -42,11 +42,30 @@ export interface ExcavationProps {
   color: string
 }
 
-export function getExcavationProps(el: ElementRecord): ExcavationProps {
+export type BottomMode = 'profundidade' | 'nivel' | 'cota'
+
+/**
+ * Top and bottom of the cut, as elevations: the top is the element's level + offset; the
+ * bottom is that minus the profundidade, or another level + offset, or an absolute cota.
+ */
+export function excavationLevels(el: ElementRecord, levels = useEditorStore.getState().levels) {
+  const p = el.props
+  const lvl = levels.find((l) => l.id === el.placement.levelId) ?? levels.find((l) => l.index === 0)
+  const top = (lvl?.elevation ?? 0) + (el.placement.offset ?? 0)
+  const mode: BottomMode = p.bottomMode === 'nivel' || p.bottomMode === 'cota' ? p.bottomMode : 'profundidade'
+  let bottom = top - Math.max(0.05, Number(p.depth ?? 1))
+  if (mode === 'nivel') {
+    const b = levels.find((l) => l.id === p.bottomLevelId) ?? lvl
+    bottom = (b?.elevation ?? 0) + Number(p.bottomOffset ?? 0)
+  } else if (mode === 'cota') bottom = Number(p.bottomElevation ?? top - 1)
+  return { mode, top, bottom, depth: Math.max(0.05, top - bottom) }
+}
+
+export function getExcavationProps(el: ElementRecord, levels?: Level[]): ExcavationProps {
   const p = el.props
   return {
     vertices: (p.vertices as Vec2[]) ?? [],
-    depth: Math.max(0.05, Number(p.depth ?? 1)),
+    depth: excavationLevels(el, levels).depth,
     slope: Math.max(0, Number(p.slope ?? 0)),
     method: p.method === 'manual' ? 'manual' : 'mecanizada',
     swell: Math.max(0, Number(p.swell ?? 30)),
@@ -88,8 +107,8 @@ function norm(v: Vec2): Vec2 {
   return [v[0] / l, v[1] / l]
 }
 
-export function excavationMeasures(el: ElementRecord) {
-  const e = getExcavationProps(el)
+export function excavationMeasures(el: ElementRecord, levels?: Level[]) {
+  const e = getExcavationProps(el, levels)
   const bottomArea = polygonArea(e.vertices)
   const perimeter = polygonPerimeter(e.vertices)
   const run = e.slope * e.depth
@@ -137,7 +156,9 @@ function pitGeometry(bottom: Vec2[], top: Vec2[], depth: number) {
 function ExcavationMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const plan = useEditorStore((s) => s.viewMode === 'planta')
-  const m = excavationMeasures(element)
+  // a level moving (height, elevation) moves a bottom given by level or cota
+  const levels = useEditorStore((s) => s.levels)
+  const m = excavationMeasures(element, levels)
   const geometry = useMemo(
     () => (m.vertices.length >= 3 ? pitGeometry(m.vertices, m.top, m.depth) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,7 +248,7 @@ export const excavationModule: ElementModule = {
   }),
   geometry: (el) => ({ vertices: getExcavationProps(el).vertices }),
   quantify: (el, ctx) => {
-    const m = excavationMeasures(el)
+    const m = excavationMeasures(el, ctx.levels)
     const f = (n: number, d = 2) => n.toFixed(d).replace('.', ',')
     const line = (code: string, qty: number, reason: string) =>
       because(lineFromCatalog(ctx.catalog, code, qty, 'movimento_terra', el.id, el.type), reason)
@@ -243,8 +264,70 @@ export const excavationModule: ElementModule = {
       m.compact === 'sim' ? line(CODES.compactacao, m.bottomArea, `fundo da escavação: ${f(m.bottomArea)} m²`) : null,
     ])
   },
+  adjustProps: (el, patch) => {
+    // Switching how the bottom is given keeps the same bottom: fill in the new fields from it.
+    const mode = patch.bottomMode as BottomMode | undefined
+    if (!mode || mode === excavationLevels(el).mode) return patch
+    const levels = useEditorStore.getState().levels
+    const { top, bottom } = excavationLevels(el)
+    const r = (n: number) => Math.round(n * 100) / 100
+    if (mode === 'profundidade') return { depth: r(Math.max(0.05, top - bottom)), ...patch }
+    if (mode === 'cota') return { bottomElevation: r(bottom), ...patch }
+    // the level just at or below the bottom
+    const under = [...levels].sort((a, b) => b.elevation - a.elevation).find((l) => l.elevation <= bottom + 1e-6) ?? levels.find((l) => l.id === el.placement.levelId)
+    return { bottomLevelId: under?.id, bottomOffset: r(bottom - (under?.elevation ?? 0)), ...patch }
+  },
   propertiesSchema: [
-    { key: 'depth', label: 'Profundidade', type: 'number', unit: 'm', min: 0.1, max: 15, step: 0.1 },
+    {
+      key: 'bottomMode',
+      label: 'Fundo da escavação',
+      type: 'select',
+      options: [
+        { value: 'profundidade', label: 'Profundidade a partir do topo' },
+        { value: 'nivel', label: 'Até um pavimento (+ offset)' },
+        { value: 'cota', label: 'Cota absoluta' },
+      ],
+    },
+    {
+      key: 'depth',
+      label: 'Profundidade',
+      type: 'number',
+      unit: 'm',
+      min: 0.1,
+      max: 30,
+      step: 0.1,
+      showIf: (el) => excavationLevels(el).mode === 'profundidade',
+    },
+    {
+      key: 'bottomLevelId',
+      label: 'Pavimento do fundo',
+      type: 'select',
+      options: () =>
+        [...useEditorStore.getState().levels]
+          .sort((a, b) => b.index - a.index)
+          .map((l) => ({ value: l.id, label: `${l.name} (${l.elevation >= 0 ? '+' : ''}${formatNumber(l.elevation)} m)` })),
+      showIf: (el) => excavationLevels(el).mode === 'nivel',
+    },
+    {
+      key: 'bottomOffset',
+      label: 'Offset do fundo em relação ao pavimento',
+      type: 'number',
+      unit: 'm',
+      min: -10,
+      max: 10,
+      step: 0.05,
+      showIf: (el) => excavationLevels(el).mode === 'nivel',
+    },
+    {
+      key: 'bottomElevation',
+      label: 'Cota do fundo',
+      type: 'number',
+      unit: 'm',
+      min: -50,
+      max: 50,
+      step: 0.05,
+      showIf: (el) => excavationLevels(el).mode === 'cota',
+    },
     {
       key: 'slope',
       label: 'Talude (horizontal por 1 m de altura; 0 = vertical)',

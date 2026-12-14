@@ -25,15 +25,17 @@ import {
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
 import {
-  addLevelAbove,
+  addLevel,
+  removeEdgeLevel,
   createDefaultLevels,
   MAX_LEVELS,
   recomputeElevations,
-  removeTopLevel,
 } from '@/utils/levels'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-export type CameraCommand = { type: 'top' | 'iso' | 'fit'; nonce: number }
+export type CameraCommand = { type: 'top' | 'iso' | 'fit' | 'corte'; nonce: number }
+/** Corte A looks north (cut across X), corte B looks west (cut across Z) */
+export type SectionDir = 'A' | 'B'
 export type BudgetTab = 'assistente' | 'servicos' | 'insumos'
 export interface PileDefaults {
   diameter: number
@@ -71,7 +73,9 @@ export interface EditorState {
   cameraDistance: number
   cameraCommand: CameraCommand | null
   /** 'planta': orthographic view straight down (planta baixa) · '3d': perspective */
-  viewMode: '3d' | 'planta'
+  viewMode: '3d' | 'planta' | 'corte'
+  sectionDir: SectionDir
+  openSection: (dir: SectionDir) => void
   hiddenTypes: string[]
   notice: { text: string; id: number } | null
 
@@ -82,8 +86,8 @@ export interface EditorState {
   setActivePackage: (pkg: WorkspaceId) => void
   setActiveLevelId: (id: string) => void
   setLevels: (levels: Level[]) => void
-  addPavement: () => boolean
-  removeTopPavement: () => boolean
+  addPavement: (opts?: { name?: string; below?: boolean }) => boolean
+  removeTopPavement: (id?: string) => boolean
   updateLevel: (id: string, patch: Partial<Level>) => void
   setSelectedIds: (ids: string[]) => void
   selectOne: (id: string | null) => void
@@ -194,6 +198,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   cameraDistance: 30,
   cameraCommand: null,
   viewMode: '3d',
+  sectionDir: 'A',
   hiddenTypes: [],
   notice: null,
   budgetTab: 'assistente',
@@ -241,7 +246,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // A new, empty project starts where the job starts: on the lot.
       activePackage: project.document.elements.length === 0 ? 'terreno' : 'arquitetura',
       budgetTab: 'assistente',
-      activeLevelId: levels[0]?.id ?? null,
+      activeLevelId: levels.find((l) => l.index === 0)?.id ?? levels[0]?.id ?? null,
       selectedIds: [],
       draftVertices: [],
       measurePoints: [],
@@ -314,23 +319,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().touchAutosave()
   },
 
-  addPavement: () => {
-    const next = addLevelAbove(get().levels)
+  addPavement: (opts) => {
+    const next = addLevel(get().levels, opts)
     if (!next) return false
     set({
       levels: next,
-      activeLevelId: next[next.length - 1].id,
+      activeLevelId: (opts?.below ? next[0] : next[next.length - 1]).id,
       summary: recompute(get().elements, get().budget, next),
     })
     get().touchAutosave()
     return true
   },
 
-  removeTopPavement: () => {
+  removeTopPavement: (id) => {
     const { levels, activeLevelId, elements, budget } = get()
     const sorted = [...levels].sort((a, b) => a.index - b.index)
-    const top = sorted[sorted.length - 1]
-    if (!top || levels.length <= 1) return false
+    const top = (id ? sorted.find((l) => l.id === id) : null) ?? sorted[sorted.length - 1]
+    if (!top || levels.length <= 1 || top.index === 0) return false
 
     const onTop = elements.filter((e) => e.placement.levelId === top.id)
     if (onTop.length > 0) {
@@ -340,9 +345,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (!ok) return false
     }
 
-    const nextLevels = removeTopLevel(levels)
+    const nextLevels = removeEdgeLevel(levels, top.id)
     if (!nextLevels) return false
-    const fallbackId = nextLevels[nextLevels.length - 1]?.id ?? null
+    const fallbackId = nextLevels.find((l) => l.index === 0)?.id ?? nextLevels[0]?.id ?? null
     const nextElements = elements.filter((e) => e.placement.levelId !== top.id)
     set({
       levels: nextLevels,
@@ -405,8 +410,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   requestCamera: (type) =>
     set({
       cameraCommand: { type, nonce: Date.now() },
-      ...(type === 'top' ? { viewMode: 'planta' as const } : type === 'iso' ? { viewMode: '3d' as const } : {}),
+      ...(type === 'top'
+        ? { viewMode: 'planta' as const }
+        : type === 'iso'
+          ? { viewMode: '3d' as const }
+          : type === 'corte'
+            ? { viewMode: 'corte' as const }
+            : {}),
     }),
+
+  openSection: (dir) => {
+    // A section is for looking: drawing happens in planta and 3D.
+    get().setActiveTool('select')
+    set({ sectionDir: dir })
+    get().requestCamera('corte')
+  },
 
   toggleHiddenType: (type) => {
     const hidden = get().hiddenTypes

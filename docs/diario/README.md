@@ -195,6 +195,33 @@ Os preços são valores de referência do catálogo de teste.
 
 ---
 
+## Capítulo 6 — Ver antes de clicar, e ver a obra de lado (14/12/2026, noite)
+
+**O que entrou:**
+- **Prévia translúcida:** ao escolher uma ferramenta, o objeto aparece meio transparente
+  embaixo do cursor antes do clique. Vale para barracão, container, central, baia, vaga
+  (já encostada na vizinha), portão, árvore, pilar e sapata, e para o próximo trecho de
+  parede, viga, arruamento e tapume.
+- **Pavimentos com nome e subsolos:** o "+ Pavimento" pede o nome. Nome com "−" (ou o botão
+  "Abaixo do térreo") cria um subsolo, que desce a partir do térreo.
+- **Escavação por níveis:** o topo é o pavimento + offset. O fundo pode ser uma
+  profundidade, "até um pavimento + offset" (ex.: subsolo −0,50) ou uma cota absoluta. Se o
+  pavimento muda de altura, a escavação e o orçamento acompanham.
+- **Cortes no navegador de projeto:** Corte A (frente) e Corte B (lateral). O modelo aparece
+  cortado ao meio, sem perspectiva, com uma linha tracejada e a cota de cada pavimento.
+
+**Por que importa:** com subsolos e escavações, fica difícil entender alturas só pela
+planta. O corte mostra de uma vez onde está cada pavimento e até onde vai a escavação.
+
+**Gancho:** "Desenhar o subsolo é fácil. Difícil é enxergar onde ele termina."
+
+| Cena | Arquivo |
+|---|---|
+| Corte A: térreo, 1º pavimento, subsolo e a escavação | [corte](imagens/2026-12-14-corte-pavimentos.jpg) |
+| Refeitório translúcido no cursor, antes do clique | [prévia](imagens/2026-12-14-previa-translucida.jpg) |
+
+---
+
 ## Ideias de série de posts
 
 1. **"Construindo um software de orçamento em público"** — post de abertura: o problema
@@ -336,3 +363,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Botão Balões (liga/desliga) e balão sob o mouse vem para a frente |
 | 14/12/2026 | Barracões detalhados, depósito de cimento, tapume/portões com aparência do material e portão arrastável |
 | 14/12/2026 | Zoom que não trava de perto: a câmera avança na direção do cursor |
+| 14/12/2026 | Prévia translúcida no cursor, pavimentos com nome e subsolo, escavação por níveis e cortes |

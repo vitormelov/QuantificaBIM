@@ -10,7 +10,7 @@ export function LevelPlanes() {
   const activeLevelId = useEditorStore((s) => s.activeLevelId)
 
   const others = useMemo(
-    () => levels.filter((l) => l.id !== activeLevelId && l.index > 0),
+    () => levels.filter((l) => l.id !== activeLevelId && l.index !== 0),
     [levels, activeLevelId],
   )
 
