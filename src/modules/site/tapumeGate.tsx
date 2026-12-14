@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Html } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -11,6 +10,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { formatNumber } from '@/utils/format'
 import { getTapumeProps, openingOnTapume } from '@/modules/site/tapume'
+import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
  * Portão e porta do tapume: placed on a tapume stretch, they open a gap in it (the
@@ -146,11 +146,11 @@ function OpeningMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
         </mesh>
       )}
       {!ghost && (
-        <Html position={[0, height + 0.3, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[0, height + 0.3, 0]}>
           <div className="whitespace-nowrap rounded bg-white/85 px-1 text-[10px] font-medium text-slate-700 shadow-sm">
             {element.name} · {formatNumber(span.width)} m
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )

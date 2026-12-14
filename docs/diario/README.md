@@ -154,6 +154,8 @@ aparecendo no 3D; ao lado, o orçamento mostrando a linha "porcelanato — face 
 - **Carros, motos e bicicletas em 3D** nas vagas: carroceria arredondada, vidros, faróis,
   lanternas e rodas com calota (cada carro de uma cor); motos com tanque, banco, garfo,
   farol e escapamento; bicicletas com quadro de tubos, rodas raiadas e paraciclo.
+- **Balões de informação** com botão liga/desliga; o balão sob o mouse vem para a frente
+  (ótimo quando vários objetos estão lado a lado) e um clique nele seleciona o objeto.
 - Barra de ferramentas organizada em **grupos** (Barracões, Centrais, Estacionamento…).
 - **Esc** para qualquer ação; **Apagar** apaga a seleção; **snap** nas quinas de tudo.
 
@@ -330,3 +332,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Carros, motos e bicicletas detalhados em 3D |
 | 14/12/2026 | Tapume desenhado à parte; preparação do terreno (limpeza, raspagem, árvores) |
 | 14/12/2026 | Containers e centrais detalhados em 3D |
+| 14/12/2026 | Botão Balões (liga/desliga) e balão sob o mouse vem para a frente |

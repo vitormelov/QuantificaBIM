@@ -1,5 +1,4 @@
 import { memo } from 'react'
-import { Html } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -10,6 +9,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { nextIndex } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
+import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
  * Árvore no terreno: placed with a click where it stands. "Retirar" bills the corte e
@@ -85,13 +85,13 @@ function TreeMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
             </mesh>
           )}
       {!ghost && (
-        <Html position={[0, k.height + 0.4, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[0, k.height + 0.4, 0]}>
           <div
             className={`whitespace-nowrap rounded px-1 text-[10px] font-medium shadow-sm ${t.remove ? 'bg-red-50/90 text-red-700' : 'bg-green-50/90 text-green-700'}`}
           >
             {element.name} · {t.remove ? 'retirar' : 'manter'}
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )

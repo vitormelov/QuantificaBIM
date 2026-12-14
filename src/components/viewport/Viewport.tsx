@@ -31,6 +31,7 @@ import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
 import type { ElementRecord, Vec2, Vec3 } from '@/types'
+import { useSiteLabels } from '@/modules/site/SiteLabel'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -1059,7 +1060,29 @@ function ViewControls() {
       >
         {ceilingsHidden ? 'Forros ocultos' : 'Ocultar forros'}
       </button>
+      <LabelsSwitch className={btn} />
     </div>
+  )
+}
+
+/** Liga/desliga os balões de informação do canteiro. */
+function LabelsSwitch({ className }: { className: string }) {
+  const on = useSiteLabels((s) => s.on)
+  const toggle = useSiteLabels((s) => s.toggle)
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      className={`${className} flex items-center gap-1.5`}
+      onClick={toggle}
+      title="Mostrar/ocultar os balões com as informações dos objetos do canteiro (passe o mouse num balão para trazê-lo à frente)"
+    >
+      <span className={`relative inline-block h-3.5 w-6 rounded-full transition-colors ${on ? 'bg-[var(--color-accent)]' : 'bg-slate-300'}`}>
+        <span className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-all ${on ? 'left-3' : 'left-0.5'}`} />
+      </span>
+      Balões
+    </button>
   )
 }
 

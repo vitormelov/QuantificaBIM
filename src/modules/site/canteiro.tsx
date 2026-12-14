@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import * as THREE from 'three'
-import { Edges, Html, Line } from '@react-three/drei'
+import { Edges, Line } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -15,6 +15,7 @@ import { formatNumber } from '@/utils/format'
 import { chainClick, nextIndex, polygonClick } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
 import { ContainerModel } from '@/modules/site/siteModels'
+import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
  * Canteiro de obras: the temporary buildings (refeitório, banheiros, escritório,
@@ -140,11 +141,11 @@ function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps
         </>
       )}
       {!ghost && (
-        <Html position={[0, m.height + 0.4, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[0, m.height + 0.4, 0]}>
           <div className="whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text)] shadow">
             {label}
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )
@@ -405,11 +406,11 @@ function LocacaoMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
         )
       })}
       {!ghost && (
-        <Html position={[cx, y + 0.05, cz]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[cx, y + 0.05, cz]}>
           <div className="whitespace-nowrap rounded bg-orange-600/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
             Locação da obra · {formatNumber(area, 1)} m²
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )

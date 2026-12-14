@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Edges, Html } from '@react-three/drei'
+import { Edges } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -13,6 +13,7 @@ import { formatNumber } from '@/utils/format'
 import { stickyProps } from '@/modules/sticky'
 import { spotCounts } from '@/modules/site/parking'
 import { ArmacaoSet, Betoneira, CementPallet, FormasSet, Telheiro, WaterDrum } from '@/modules/site/siteModels'
+import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
  * Áreas de apoio do canteiro: baias de agregados (brita e areias), centrais de concreto,
@@ -214,11 +215,11 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         })()}
 
       {!ghost && (
-        <Html position={[0, top + 0.3, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[0, top + 0.3, 0]}>
           <div className="whitespace-nowrap rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text)] shadow">
             {yardLabel(element)} · {formatNumber(m.area, 1)} m²
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )

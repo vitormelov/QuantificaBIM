@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react'
 import * as THREE from 'three'
-import { Html, Line } from '@react-three/drei'
+import { Line } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -14,6 +14,7 @@ import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/mod
 import { formatNumber } from '@/utils/format'
 import { nextIndex, polygonClick } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
+import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
  * Escavação (movimento de terra): an area dug to a depth, with sloped sides (talude).
@@ -179,11 +180,11 @@ function ExcavationMesh({ element, selected, ghost, onSelect }: ElementRenderPro
         />
       )}
       {!ghost && (
-        <Html position={[cx, y + 0.05, cz]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <SiteLabel id={element.id} position={[cx, y + 0.05, cz]}>
           <div className="whitespace-nowrap rounded bg-[#6b4f35]/85 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
             Escavação {formatNumber(m.depth)} m · {formatNumber(m.volume, 1)} m³
           </div>
-        </Html>
+        </SiteLabel>
       )}
     </group>
   )
