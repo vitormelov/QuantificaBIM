@@ -1,0 +1,309 @@
+# Diário de desenvolvimento — QuantificaBIM
+
+Registro de tudo o que vai sendo criado no QuantificaBIM, para virar posts no LinkedIn
+mostrando a evolução do site aos poucos.
+
+**Como usar este arquivo**
+
+- Cada entrada é um "capítulo" da evolução. Tem o que foi feito, por que isso importa para
+  quem orça obra, um gancho para abrir o post e a imagem ideal para acompanhar.
+- As imagens que já existem ficam em [`imagens/`](imagens/). Elas são capturas feitas
+  durante os testes, em tamanho pequeno. Para o post, vale refazer a mesma cena em tela
+  cheia (a lista está em [Imagens para capturar](#imagens-para-capturar)).
+- Ao final há [ideias de série de posts](#ideias-de-série-de-posts) e
+  [rascunhos prontos](#rascunhos-de-posts) para adaptar.
+- O diário é atualizado a cada funcionalidade nova entregue.
+
+**O site em uma frase:** você desenha a obra em 3D, como no Revit, e o orçamento vai se
+montando sozinho, com composições, insumos e a explicação de cada quantidade.
+
+---
+
+## Números da evolução
+
+| Data | Marco | Salvamentos no histórico |
+|---|---|---|
+| 29/09/2026 | Primeira versão e pacotes Arquitetura / Estrutural / Orçamento | 3 |
+| 10/12/2026 | Assistente de orçamento e fundações | 10 |
+| 11/12/2026 | Dia "Revit": planta de verdade, snaps, copiar, mover, bases em PDF | 29 |
+| 14/12/2026 | Revestimentos por face, canteiro de obras completo, terraplenagem | 50 |
+
+---
+
+## Capítulo 1 — O começo (29 e 30/09/2026)
+
+**O que foi feito**
+- A primeira versão do editor: desenhar cômodos, paredes, portas e janelas e ver o
+  orçamento.
+- Separação em pacotes: **Arquitetura**, **Estrutural** e **Orçamento**.
+- Composições de serviço com insumos (material, mão de obra e equipamento), no estilo de
+  uma tabela de referência de custos.
+- Portas e janelas que se arrastam ao longo da parede; laje de piso ou de teto.
+
+**Por que importa:** o orçamento não é uma planilha à parte. Ele sai do desenho.
+
+**Gancho:** "E se o orçamento se montasse enquanto você desenha?"
+
+**Imagem ideal:** uma planta simples com paredes e portas, e o painel de orçamento ao lado
+com o total.
+
+---
+
+## Capítulo 2 — O assistente de orçamento (10/12/2026)
+
+**O que foi feito**
+- **Assistente de orçamento:** ele deduz serviços que ninguém desenha, mas que a obra
+  exige. Exemplos: escavação das sapatas, escoramento da laje, tapume do terreno. E explica
+  o porquê de cada um, como um engenheiro falando.
+- **Terreno** que delimita o lote, com tapume que liga e desliga por lado (por exemplo, o
+  lado com muro do vizinho fica sem tapume).
+- **Fundações:** sapata, sapata com cálice ligada ao pilar, formato triangular com chanfros,
+  bloco sobre estacas hélice contínua (até 50 estacas por bloco).
+- Laje nervurada.
+
+**Por que importa:** é aqui que o site deixa de ser "quantitativo de desenho" e passa a
+pensar como orçamentista. O que não está no projeto, mas vai custar dinheiro, aparece.
+
+**Gancho:** "O item que mais some do orçamento é o que ninguém desenha."
+
+**Imagem ideal:** o painel do assistente com a lista de serviços deduzidos e as frases de
+"por quê", ao lado de um terreno com tapume no 3D.
+
+---
+
+## Capítulo 3 — O dia em que ficou com cara de Revit (11/12/2026)
+
+**O que foi feito**
+- **Estacas como elementos próprios**, orçadas à parte do bloco.
+- **Pilar circular, inclinado e com revestimento** em camadas visíveis no 3D (chapisco,
+  reboco, porcelanato).
+- **Mover arrastando**, girar 90° com Espaço, e **conexões estruturais automáticas**: mexeu
+  no pilar, a viga e a sapata vão junto.
+- **Copiar** clicando ou em série; **Alinhar** (atalho AA, como o AL do Revit).
+- **Planta baixa de verdade**, com câmera ortográfica olhando reto de cima.
+- **Navegador de projeto**, como o Project Browser do Revit.
+- **Bases em PDF ou imagem** para desenhar por cima, em escala 1:1 e com linhas vetoriais
+  nítidas em qualquer zoom.
+- **Seleção por janela**, **snaps** (quina, meio, centro), **trava de alinhamento**, **Mover**.
+- Topo do pilar com altura fixa ou "até o próximo pavimento".
+
+**Por que importa:** quem já usa Revit não precisa reaprender. Os atalhos e o jeito de
+desenhar são os mesmos, só que no navegador e com orçamento ao vivo.
+
+**Gancho:** "Ensinei o site a falar Revit: AA, CO, MV, Tab…"
+
+**Imagem ideal:** antes e depois. Uma imagem da primeira versão e outra com a planta
+ortográfica, os snaps e o navegador de projeto. Um GIF curto copiando pilares com snap
+funciona muito bem.
+
+---
+
+## Capítulo 4 — Detalhe de quem orça de verdade (14/12/2026, manhã)
+
+**O que foi feito**
+- **Faixa da vista nas plantas** e **caixa de corte no 3D**, como no Revit.
+- **Alças nas pontas** de paredes e vigas para esticar ou encurtar arrastando.
+- **Aparência real dos materiais** (concreto, bloco cerâmico, bloco de concreto, tijolo,
+  drywall), com a opção de voltar às cores de destaque.
+- **Revestimento por face:** cada face do pilar (1 a 4), cada lado da parede (A e B) e da
+  viga (A, B e fundo) pode ter o seu. Exemplo: porcelanato só na face que dá para o banheiro.
+- **Paredes de drywall** padrão (ST), hidrofugante (RU) e **bloco de gesso**. Ao trocar o
+  material, a espessura típica entra sozinha e o reboco sai.
+- **Aba Completo:** todo o empreendimento junto, sem transparência.
+- **Medidas digitadas durante o desenho:** aperta Tab, digita "4,50", Enter.
+
+**Por que importa:** orçamento de acabamento erra muito por somar a parede inteira. Por
+face, cada metro quadrado vai para o serviço certo.
+
+**Gancho:** "Uma parede, dois orçamentos: o lado da sala e o lado do banheiro."
+
+**Imagem ideal:** pilar com porcelanato numa face só, com as etiquetas das faces (1 a 4)
+aparecendo no 3D; ao lado, o orçamento mostrando a linha "porcelanato — face 2".
+
+---
+
+## Capítulo 5 — O canteiro de obras ganha vida (14/12/2026, tarde)
+
+**O que foi feito**
+- A aba Terreno virou **Canteiro**, e surgiu a aba **Terraplenagem** com a **escavação**:
+  área desenhada, profundidade, talude, empolamento, bota-fora ou reaterro, compactação do
+  fundo. O volume é calculado como tronco de pirâmide.
+- **Barracões** pré-prontos: refeitório, banheiros, escritório e almoxarifado. Podem ser
+  de madeira, feitos na obra, ou **container** 20' ou 40' alugado, com meses de aluguel e
+  caminhão munck.
+- **Arruamento** desenhado como polilinha: alças nas pontas, trechos ligados que andam
+  juntos e um "+" para continuar o caminho.
+- **Locação da obra** (gabarito) desenhada.
+- **Portão e porta no tapume:** clica em cima do tapume e o vão abre. O tapume passa a ser
+  orçado sem a largura dos vãos.
+- **Centrais** de concreto (betoneira), de formas (serra) e de armação (dobradeira), cada
+  uma com telheiro.
+- **Baias de agregados:** brita, areia fina, média e grossa.
+- **Estacionamento** desenhado por retângulo, com piso de brita e **cobertura opcional**
+  em madeira e telha metálica. Dentro dele, **vagas de carro, moto e bicicleta**: encostam
+  umas nas outras, não sobrepõem e não saem da área.
+- **Lembrar a última configuração:** a largura do último arruamento, a altura da última
+  parede… o próximo já nasce igual.
+- Barra de ferramentas organizada em **grupos** (Barracões, Centrais, Estacionamento…).
+- **Esc** para qualquer ação; **Apagar** apaga a seleção; **snap** nas quinas de tudo.
+
+**Por que importa:** o canteiro é a parte do orçamento que mais se faz "no chute": uma
+verba de instalações provisórias. Desenhando, aparece o custo real de cada barracão,
+container, central e metro quadrado de brita.
+
+**Gancho:** "Quanto custa o canteiro de obras? Parei de chutar e comecei a desenhar."
+
+**Números do teste:**
+- Refeitório de madeira de 24 m²: R$ 6.278,40.
+- Container escritório por 12 meses: R$ 10.800,00, mais R$ 2.200,00 de munck.
+- Estacionamento coberto de 15 × 10 m: R$ 3.033,75 de brita e R$ 18.690,00 de cobertura.
+
+Os preços são valores de referência do catálogo de teste.
+
+**Imagens que já temos (capturas dos testes):**
+
+| Cena | Arquivo |
+|---|---|
+| Portão no tapume, no 3D | [portão no 3D](imagens/2026-12-14-portao-no-tapume-3d.jpg) |
+| Portão e porta na planta | [planta](imagens/2026-12-14-portao-e-porta-planta.jpg) |
+| Centrais de concreto, formas, armação e baia no 3D | [centrais](imagens/2026-12-14-centrais-e-baia-3d.jpg) |
+| Estacionamento coberto no 3D | [estacionamento coberto](imagens/2026-12-14-estacionamento-coberto-3d.jpg) |
+| Fileira de vagas encostadas | [vagas](imagens/2026-12-14-fileira-de-vagas.jpg) |
+| Dois estacionamentos encaixados pela quina | [encaixe](imagens/2026-12-14-estacionamentos-encostados.jpg) |
+| Arruamento: arrastando a ponta | [alças](imagens/2026-12-14-arruamento-alcas.jpg) |
+| Arruamento como polilinha | [polilinha](imagens/2026-12-14-arruamento-polilinha.jpg) |
+| Menu da barra: Barracões | [menu](imagens/2026-12-14-menu-barracoes.jpg) |
+
+---
+
+## Ideias de série de posts
+
+1. **"Construindo um software de orçamento em público"** — post de abertura: o problema
+   (orçamento separado do projeto), a ideia e a primeira imagem.
+2. **"O orçamento que se monta sozinho"** — o assistente que deduz escavação, escoramento
+   e tapume, com o "porquê" de cada item.
+3. **"Falando Revit no navegador"** — atalhos, snaps e planta de verdade. Fica ótimo com GIF.
+4. **"Uma parede, dois orçamentos"** — revestimento por face.
+5. **"O canteiro deixou de ser verba"** — barracões, containers, centrais e estacionamento,
+   cada um com seu custo.
+6. **"Detalhes que ninguém vê"** — Esc, snap nas quinas, vagas que não se sobrepõem: o
+   cuidado com a experiência de quem desenha o dia inteiro.
+7. **"Antes e depois"** — de 3 para 50 salvamentos: a mesma obra na primeira versão e hoje.
+
+Uma ideia que costuma engajar é contar os números do caminho, por exemplo: "50 versões em
+3 meses", "de 6 para 20 ferramentas".
+
+---
+
+## Rascunhos de posts
+
+### Rascunho 1 — O canteiro deixou de ser verba
+
+> Quanto custa o canteiro de obras?
+>
+> Na maioria dos orçamentos que vejo, a resposta é uma linha só: "instalações
+> provisórias — verba".
+>
+> No QuantificaBIM, o canteiro agora se desenha. Refeitório, banheiros, escritório e
+> almoxarifado: de madeira ou container alugado. Centrais de concreto, formas e armação.
+> Baias de brita e areia. Estacionamento com vagas e cobertura. Portão e porta no tapume.
+>
+> Cada coisa que entra no desenho entra no orçamento, com a composição e a quantidade
+> explicadas. Um container escritório por 12 meses? Aluguel mais o munck de entrega e
+> retirada. Um portão no tapume? O tapume já desconta os 4 m do vão.
+>
+> [imagem: o canteiro completo em 3D]
+>
+> O próximo passo é ligar tudo isso à EAP do orçamento.
+>
+> \#orçamentodeobras #BIM #construçãocivil #engenhariacivil
+
+### Rascunho 2 — Uma parede, dois orçamentos
+
+> Uma parede tem dois lados. O orçamento quase sempre esquece disso.
+>
+> De um lado, a sala com massa e pintura. Do outro, o banheiro com porcelanato até o teto.
+> Se você soma a área da parede inteira e aplica um acabamento só, errou duas vezes.
+>
+> No QuantificaBIM, cada face tem o seu revestimento: faces A e B na parede, faces 1 a 4
+> no pilar, laterais e fundo na viga. O 3D mostra as camadas e o orçamento separa linha
+> por linha.
+>
+> [imagem: pilar com porcelanato numa face só e as etiquetas das faces]
+>
+> \#orçamento #revestimento #BIM #engenharia
+
+---
+
+## Imagens para capturar
+
+As capturas dos testes servem de rascunho. Para o post, o ideal é refazer em tela cheia,
+com uma obra de exemplo bonita (terreno, prédio e canteiro juntos).
+
+- [ ] **Capa:** a obra completa na aba Completo, em 3D, com o canteiro em volta.
+- [ ] **Canteiro em 3D:** barracões, containers, centrais, baias e estacionamento coberto
+      com carros.
+- [ ] **Tapume com portão:** de perto, no 3D.
+- [ ] **Revestimento por face:** pilar com porcelanato numa face e as etiquetas 1 a 4.
+- [ ] **Assistente de orçamento:** a lista de serviços deduzidos com os "porquês".
+- [ ] **GIF desenhando parede com Tab:** digitando "4,50" e a parede aparecendo.
+- [ ] **GIF do arruamento:** arrastando a alça e os trechos ligados acompanhando.
+- [ ] **GIF das vagas:** cliques formando a fileira e a vaga parando encostada.
+- [ ] **Antes e depois:** a primeira versão (setembro) ao lado da atual.
+
+---
+
+## Registro de entregas
+
+Lista cronológica de tudo, para consulta rápida.
+
+| Data | Entrega |
+|---|---|
+| 29/09/2026 | Versão original do editor |
+| 29/09/2026 | Melhorias no editor e no orçamento |
+| 29/09/2026 | Pacotes Arquitetura / Estrutural / Orçamento; composições com insumos |
+| 30/09/2026 | Portas e janelas arrastáveis na parede; laje de piso ou teto |
+| 10/12/2026 | Assistente de orçamento; terreno; laje nervurada |
+| 10/12/2026 | Terreno selecionável; tapume liga/desliga por lado |
+| 10/12/2026 | Sapatas e elementos enterrados selecionáveis |
+| 10/12/2026 | Sapata com cálice ligada ao pilar |
+| 10/12/2026 | Fundações: tipos, formato triangular com chanfros, estacas hélice contínua |
+| 10/12/2026 | Até 50 estacas por bloco |
+| 11/12/2026 | Destaque de seleção pelas arestas |
+| 11/12/2026 | Estacas como elementos próprios |
+| 11/12/2026 | Pilar circular, inclinado e com revestimento |
+| 11/12/2026 | Revestimento do pilar em camadas no 3D; porcelanato |
+| 11/12/2026 | Revestimento na altura toda; reboco de gesso |
+| 11/12/2026 | Mover arrastando; girar com Espaço; conexões estruturais automáticas |
+| 11/12/2026 | Cópias clicando ou em série |
+| 11/12/2026 | Visual e movimento estilo Revit |
+| 11/12/2026 | Ferramenta Alinhar (AA) |
+| 11/12/2026 | Planta baixa ortográfica |
+| 11/12/2026 | Navegador de projeto |
+| 11/12/2026 | Bases em PDF ou imagem, em 1:1 e vetoriais |
+| 11/12/2026 | Seleção por janela |
+| 11/12/2026 | Snaps, mira de tamanho fixo e Copiar (CO) |
+| 11/12/2026 | Trava de alinhamento |
+| 11/12/2026 | Ferramenta Mover (MV) |
+| 11/12/2026 | Topo do pilar fixo ou até o próximo pavimento |
+| 14/12/2026 | Faixa da vista nas plantas |
+| 14/12/2026 | Caixa de corte no 3D |
+| 14/12/2026 | Alças nas pontas de paredes e vigas |
+| 14/12/2026 | Aparência real dos materiais |
+| 14/12/2026 | Revestimento por face no pilar e na parede |
+| 14/12/2026 | Drywall ST, drywall RU e bloco de gesso |
+| 14/12/2026 | Aba Completo |
+| 14/12/2026 | Revestimento por face na viga |
+| 14/12/2026 | Medidas digitadas com Tab |
+| 14/12/2026 | Escavação |
+| 14/12/2026 | Canteiro de obras (barracões, containers, arruamento, locação) e aba Terraplenagem |
+| 14/12/2026 | Ferramentas novas funcionando dentro do terreno |
+| 14/12/2026 | Arruamento como polilinha |
+| 14/12/2026 | Lembrar a última configuração |
+| 14/12/2026 | Portão e porta no tapume |
+| 14/12/2026 | Baias, centrais e estacionamento |
+| 14/12/2026 | Estacionamento por retângulo, com cobertura opcional |
+| 14/12/2026 | Vagas de carro, moto e bicicleta |
+| 14/12/2026 | Barra do Canteiro em grupos |
+| 14/12/2026 | Esc para tudo; Apagar a seleção; snap nas quinas |
+| 14/12/2026 | Vagas arrastáveis, sem sobreposição |
