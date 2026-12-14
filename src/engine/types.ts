@@ -125,6 +125,11 @@ export interface ElementModule {
   adjustProps?: (element: ElementRecord, patch: Record<string, unknown>) => Record<string, unknown>
   /** Props the next drawn element of this type takes from the last one edited in the panel */
   stickyProps?: string[]
+  /**
+   * While dragging: the element adjusted to a place it can stand (e.g. pushed back inside
+   * its area), or null if it can't stand there at all.
+   */
+  fitPlacement?: (element: ElementRecord, elements: ElementRecord[]) => ElementRecord | null
   tools?: ToolDefinition[]
   Render: ComponentType<ElementRenderProps>
 }

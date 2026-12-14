@@ -116,6 +116,9 @@ export function planMove(ids: string[], elements: ElementRecord[]): MovePlan {
       for (const p of elements) if (p.type === 'pile' && p.relations.hostId === el.id) queue.push(p.id)
     } else if (el.type === 'floor') {
       for (const c of elements) if (c.type === 'ceiling' && c.relations.roomId === el.id) queue.push(c.id)
+    } else if (el.type === 'yard') {
+      // The vagas go along with their estacionamento.
+      for (const v of elements) if (v.type === 'parkingSpot' && v.relations.hostId === el.id) queue.push(v.id)
     }
   }
 
@@ -157,7 +160,7 @@ export function translateProps(el: ElementRecord, dx: number, dz: number): Recor
 
 /** True if the element has geometry that can be translated (openings slide on their wall instead). */
 export function isMovable(el: ElementRecord) {
-  if (el.relations.hostId && el.type !== 'pile') return false
+  if (el.relations.hostId && el.type !== 'pile' && el.type !== 'parkingSpot') return false
   const p = el.props
   return Array.isArray(p.position) || Array.isArray(p.start) || Array.isArray(p.vertices)
 }

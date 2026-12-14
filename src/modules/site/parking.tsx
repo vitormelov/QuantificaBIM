@@ -24,6 +24,7 @@ export type SpotKind = keyof typeof SPOT_KINDS
 
 const groundLevelId = () => useEditorStore.getState().levels.find((l) => l.index === 0)?.id ?? ''
 const noRaycast = () => null
+const cm = (n: number) => Math.round(n * 1e6) / 1e6
 
 export function getSpotProps(el: ElementRecord) {
   const p = el.props
@@ -117,19 +118,18 @@ function SpotMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   )
 }
 
-const cm = (n: number) => Math.round(n * 100) / 100
-
 /**
  * A click close to a vaga of the same kind and direction lines the new one up beside it,
- * so a row of vagas is just clicks one after the other.
+ * so a row of vagas is just clicks one after the other. Returns the places to try, best
+ * first: the side the click is on, then the other side.
  */
-function besideNeighbor(kind: SpotKind, turned: boolean, at: Vec2): Vec2 {
+function besideNeighbor(kind: SpotKind, turned: boolean, at: Vec2): Vec2[] {
   const store = useEditorStore.getState()
   const k = SPOT_KINDS[kind]
   // along = axis of the row (the vaga's width), across = its depth
   const ax = turned ? 1 : 0
   const cx = turned ? 0 : 1
-  let best: { p: Vec2; dist: number } | null = null
+  let best: { o: Vec2; side: number; dist: number } | null = null
   for (const e of store.elements) {
     if (e.type !== 'parkingSpot') continue
     const o = getSpotProps(e)
@@ -138,18 +138,79 @@ function besideNeighbor(kind: SpotKind, turned: boolean, at: Vec2): Vec2 {
     const dAcross = at[cx] - o.position[cx]
     if (Math.abs(dAlong) > k.width * 1.5 || Math.abs(dAcross) > k.depth / 2) continue
     const dist = Math.hypot(dAlong, dAcross)
-    if (best && dist >= best.dist) continue
-    const p: Vec2 = [0, 0]
-    p[ax] = o.position[ax] + (dAlong >= 0 ? 1 : -1) * k.width
-    p[cx] = o.position[cx]
-    best = { p, dist }
+    if (!best || dist < best.dist) best = { o: o.position, side: dAlong >= 0 ? 1 : -1, dist }
   }
-  if (!best) return [cm(at[0]), cm(at[1])]
-  // that place is taken already? keep the click as it is
-  const taken = store.elements.some(
-    (e) => e.type === 'parkingSpot' && Math.hypot((e.props.position as Vec2)[0] - best!.p[0], (e.props.position as Vec2)[1] - best!.p[1]) < 0.05,
-  )
-  return taken ? [cm(at[0]), cm(at[1])] : [cm(best.p[0]), cm(best.p[1])]
+  if (!best) return []
+  const place = (side: number): Vec2 => {
+    const p: Vec2 = [0, 0]
+    p[ax] = cm(best!.o[ax] + side * k.width)
+    p[cx] = best!.o[cx]
+    return p
+  }
+  return [place(best.side), place(-best.side)]
+}
+
+/** Footprint of a vaga (axis-aligned), optionally at another position. */
+function spotBox(el: ElementRecord, at?: Vec2) {
+  const s = getSpotProps(el)
+  const [x, z] = at ?? s.position
+  return { x0: x - s.sx / 2, x1: x + s.sx / 2, z0: z - s.sz / 2, z1: z + s.sz / 2 }
+}
+
+const EPS = 0.005
+type Box = ReturnType<typeof spotBox>
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 - EPS && b.x0 < a.x1 - EPS && a.z0 < b.z1 - EPS && b.z0 < a.z1 - EPS
+
+/** Bounds of an estacionamento area. */
+function areaBox(area: ElementRecord): Box | null {
+  const v = registry.get('yard')?.geometry?.(area)?.vertices
+  if (!v || v.length < 3) return null
+  const xs = v.map((q) => q[0])
+  const zs = v.map((q) => q[1])
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
+}
+
+/**
+ * Where the vaga can stand near `at`: pushed back inside its estacionamento, and null if
+ * it would sit over another vaga (or doesn't fit in the area at all).
+ */
+export function fitSpot(el: ElementRecord, elements: ElementRecord[], at?: Vec2): Vec2 | null {
+  const s = getSpotProps(el)
+  const area = elements.find((e) => e.id === el.relations.hostId)
+  const ab = area ? areaBox(area) : null
+  if (!ab) return null
+  if (s.sx > ab.x1 - ab.x0 + EPS || s.sz > ab.z1 - ab.z0 + EPS) return null
+  const [x, z] = at ?? s.position
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+  const inside = (q: Vec2): Vec2 => [
+    cm(clamp(q[0], ab.x0 + s.sx / 2, ab.x1 - s.sx / 2)),
+    cm(clamp(q[1], ab.z0 + s.sz / 2, ab.z1 - s.sz / 2)),
+  ]
+  const others = elements.filter((o) => o.type === 'parkingSpot' && o.id !== el.id && o.relations.hostId === el.relations.hostId)
+  const free = (q: Vec2) => {
+    const box = spotBox(el, q)
+    return !others.some((o) => overlaps(box, spotBox(o)))
+  }
+  const want = inside([x, z])
+  if (free(want)) return want
+  // Over another vaga: stop against it instead (the side closest to where it was taken).
+  let best: { q: Vec2; d: number } | null = null
+  for (const o of others) {
+    const ob = spotBox(o)
+    const sides: Vec2[] = [
+      [ob.x0 - s.sx / 2, want[1]],
+      [ob.x1 + s.sx / 2, want[1]],
+      [want[0], ob.z0 - s.sz / 2],
+      [want[0], ob.z1 + s.sz / 2],
+    ]
+    for (const side of sides) {
+      const q = inside(side)
+      if (!free(q)) continue
+      const d = Math.hypot(q[0] - x, q[1] - z)
+      if (!best || d < best.d) best = { q, d }
+    }
+  }
+  return best?.q ?? null
 }
 
 /** The estacionamento area under the point, if any. */
@@ -174,17 +235,26 @@ function placeSpot(kind: SpotKind, click: Vec2) {
   }
   const same = store.elements.filter((e) => e.type === 'parkingSpot' && e.props.kind === kind).length
   const remembered = stickyProps('parkingSpot')
-  let at = besideNeighbor(kind, remembered.rotation === '90', click)
-  // lined up beside a neighbour but out of the area: keep the click instead
-  if (parkingAt(at)?.id !== area.id) at = [cm(click[0]), cm(click[1])]
-  store.addElement(
+  const rotation = remembered.rotation ?? '0'
+  const draft = (position: Vec2) =>
     parkingSpotModule.create({
       name: `${SPOT_KINDS[kind].label} ${same + 1}`,
-      props: { rotation: remembered.rotation ?? '0', kind, position: at },
+      props: { rotation, kind, position },
       relations: { hostId: area.id },
       placement: { levelId: groundLevelId(), offset: 0 },
-    }),
-  )
+    })
+  // Beside a neighbour if that fits; otherwise exactly where clicked; otherwise refuse.
+  const options: Vec2[] = [...besideNeighbor(kind, rotation === '90', click), [cm(click[0]), cm(click[1])]]
+  let at: Vec2 | null = null
+  for (const o of options) {
+    at = fitSpot({ ...draft(o), id: '__new__' } as ElementRecord, store.elements)
+    if (at) break
+  }
+  if (!at) {
+    store.notify('Não cabe aqui: a vaga ficaria por cima de outra ou para fora do estacionamento')
+    return
+  }
+  store.addElement(draft(at))
 }
 
 const spotTool = (kind: SpotKind, label: string) => ({
@@ -217,6 +287,10 @@ export const parkingSpotModule: ElementModule = {
     const s = getSpotProps(el)
     const [x, z] = s.position
     return { vertices: rectangleFromCorners([x - s.sx / 2, z - s.sz / 2], [x + s.sx / 2, z + s.sz / 2]) }
+  },
+  fitPlacement: (el, elements) => {
+    const p = fitSpot(el, elements)
+    return p ? { ...el, props: { ...el.props, position: p } } : null
   },
   // Layout only: the floor is the estacionamento's.
   quantify: () => [],

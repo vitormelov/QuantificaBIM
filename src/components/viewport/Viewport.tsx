@@ -350,9 +350,20 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     )
     const d: Vec2 = [snap.point[0] - anchor[0], snap.point[1] - anchor[1]]
     if (Math.abs(d[0] - last[0]) < 1e-9 && Math.abs(d[1] - last[1]) < 1e-9) return
+    const moved = applyMove(plan, before, d[0], d[1])
+    // Some elements are kept to some places (a vaga stays on its estacionamento, off other vagas).
+    let refused = false
+    const next = moved.map((e) => {
+      const fit = plan.whole.has(e.id) ? registry.get(e.type)?.fitPlacement : undefined
+      if (!fit) return e
+      const f = fit(e, moved)
+      if (!f) refused = true
+      return f ?? e
+    })
+    if (refused) return
     last = d
     s.setSnapCursor(snap.point, snap.kind)
-    s.setElements(applyMove(plan, before, d[0], d[1]), false)
+    s.setElements(next, false)
   }
   const onUp = () => {
     window.removeEventListener('pointermove', onMove)
