@@ -26,7 +26,7 @@ montando sozinho, com composições, insumos e a explicação de cada quantidade
 | 29/09/2026 | Primeira versão e pacotes Arquitetura / Estrutural / Orçamento | 3 |
 | 10/12/2026 | Assistente de orçamento e fundações | 10 |
 | 11/12/2026 | Dia "Revit": planta de verdade, snaps, copiar, mover, bases em PDF | 29 |
-| 14/12/2026 | Revestimentos por face, canteiro de obras completo, terraplenagem | 52 |
+| 14/12/2026 | Revestimentos por face, canteiro de obras completo, terraplenagem | 53 |
 
 ---
 
@@ -142,6 +142,13 @@ aparecendo no 3D; ao lado, o orçamento mostrando a linha "porcelanato — face 
 - **Estacionamento** desenhado por retângulo, com piso de brita e **cobertura opcional**
   em madeira e telha metálica. Dentro dele, **vagas de carro, moto e bicicleta**: encostam
   umas nas outras, não sobrepõem e não saem da área.
+- **Tapume separado do terreno:** agora se desenha trecho a trecho, como o arruamento
+  (alças, pontas ligadas, "+" para continuar), em qualquer lugar: na divisa, só em parte
+  do lote ou fechando uma frente de serviço. Ou um clique dentro do terreno cerca tudo.
+  Cada trecho escolhe altura e material (compensado ou telha metálica).
+- **Preparação do terreno:** o terreno passa a cuidar da área de serviço e do que ela pede:
+  limpeza mecânica com trator, raspagem e limpeza manual, e **árvores** clicadas uma a uma,
+  marcadas para retirar (X vermelho, orçada pelo porte do tronco) ou manter (anel verde).
 - **Lembrar a última configuração:** a largura do último arruamento, a altura da última
   parede… o próximo já nasce igual.
 - **Carros, motos e bicicletas em 3D** nas vagas: carroceria arredondada, vidros, faróis,
@@ -179,6 +186,8 @@ Os preços são valores de referência do catálogo de teste.
 | Carros nas vagas, em 3D | [carros](imagens/2026-12-14-carros-3d.jpg) |
 | Motos nas vagas, em 3D | [motos](imagens/2026-12-14-motos-3d.png) |
 | Bicicletas e paraciclo, em 3D | [bicicletas](imagens/2026-12-14-bicicletas-3d.png) |
+| Tapume livre, portão e árvores (retirar/manter) em 3D | [tapume e árvores](imagens/2026-12-14-tapume-livre-e-arvores-3d.jpg) |
+| Tapume livre e portão na planta | [planta](imagens/2026-12-14-tapume-livre-planta.jpg) |
 
 ---
 
@@ -255,6 +264,8 @@ com uma obra de exemplo bonita (terreno, prédio e canteiro juntos).
 - [ ] **GIF desenhando parede com Tab:** digitando "4,50" e a parede aparecendo.
 - [ ] **GIF do arruamento:** arrastando a alça e os trechos ligados acompanhando.
 - [ ] **GIF das vagas:** cliques formando a fileira e a vaga parando encostada.
+- [ ] **Antes e depois da limpeza:** o terreno com árvores marcadas (X vermelho e anel
+      verde) e o orçamento mostrando o corte de cada árvore pelo porte.
 - [ ] **Estacionamento cheio em 3D:** carros de várias cores, motos e bicicletas, visto de
       cima em ângulo. Boa imagem de capa para o post do canteiro.
 - [ ] **Antes e depois:** a primeira versão (setembro) ao lado da atual.
@@ -316,3 +327,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Esc para tudo; Apagar a seleção; snap nas quinas |
 | 14/12/2026 | Vagas arrastáveis, sem sobreposição |
 | 14/12/2026 | Carros, motos e bicicletas detalhados em 3D |
+| 14/12/2026 | Tapume desenhado à parte; preparação do terreno (limpeza, raspagem, árvores) |

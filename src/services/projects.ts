@@ -12,6 +12,7 @@ import { db, isFirebaseConfigured } from '@/firebase/config'
 import type { Project, ProjectDocument, ProjectMeta, ElementRecord, Level } from '@/types'
 import { createId } from '@/utils/id'
 import { createDefaultLevels } from '@/utils/levels'
+import { migrateSiteTapume } from '@/modules/site/tapumeMigrate'
 
 const LOCAL_KEY = 'qbim_projects'
 
@@ -74,8 +75,8 @@ export function normalizeProject(project: Project): Project {
     document: {
       ...project.document,
       levels,
-      elements: (project.document.elements ?? []).map((el) =>
-        normalizeElement(el as ElementRecord, levels),
+      elements: migrateSiteTapume(
+        (project.document.elements ?? []).map((el) => normalizeElement(el as ElementRecord, levels)),
       ),
       version: project.document.version ?? 1,
     },

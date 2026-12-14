@@ -12,6 +12,8 @@ import { siteModule } from '@/modules/site'
 import { excavationModule } from '@/modules/site/excavation'
 import { facilityModule, locacaoModule, roadModule } from '@/modules/site/canteiro'
 import { tapumeOpeningModule } from '@/modules/site/tapumeGate'
+import { tapumeModule } from '@/modules/site/tapume'
+import { treeModule } from '@/modules/site/tree'
 import { yardModule } from '@/modules/site/yard'
 import { parkingSpotModule } from '@/modules/site/parking'
 import { registerBudgetRules } from '@/modules/rules'
@@ -145,7 +147,9 @@ export function registerAllModules() {
   registry.register(excavationModule)
   registry.register(facilityModule)
   registry.register(roadModule)
+  registry.register(tapumeModule)
   registry.register(tapumeOpeningModule)
+  registry.register(treeModule)
   registry.register(yardModule)
   registry.register(parkingSpotModule)
   registry.register(locacaoModule)

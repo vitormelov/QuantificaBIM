@@ -1,7 +1,7 @@
 /**
  * Budget rules: services the model implies even though nobody drew them.
  * Each rule explains itself (`why`, and a `reason` on every line) so the budget reads
- * like an engineer talking: "tapume porque você delimitou o terreno", etc.
+ * like an engineer talking: "limpeza porque você delimitou o terreno", etc.
  *
  * To add a rule: write a BudgetRule below and add it to RULES. Lines tied to an element
  * (pass the element to `line`) also show up in that element's Custo tab.
@@ -84,37 +84,25 @@ const limpezaTerreno: BudgetRule = {
   id: 'limpeza_terreno',
   title: 'Limpeza do terreno',
   why: 'Antes de marcar a obra é preciso tirar mato, entulho e a camada vegetal do lote.',
-  trigger: 'Aparece quando você delimita o terreno.',
+  trigger: 'Aparece quando você delimita o terreno (dá para desligar no próprio terreno).',
   pkg: 'terreno',
   apply: (ctx) =>
     ofType(ctx, 'site').flatMap((s) => {
       const m = siteMeasures(s, ctx.elements)
-      return line(ctx, '01.001.001', m.area, 'preliminares', `${f(m.area)} m² de terreno a limpar`, s)
+      return m.limpezaMecanica ? line(ctx, '01.001.001', m.area, 'preliminares', `${f(m.area)} m² de terreno a limpar com trator`, s) : []
     }),
 }
 
-const tapume: BudgetRule = {
-  id: 'tapume',
-  title: 'Tapume e portão',
-  why: 'A obra precisa ser fechada na divisa do lote por segurança e exigência da prefeitura.',
-  trigger: 'Aparece quando você delimita o terreno.',
+const raspagemTerreno: BudgetRule = {
+  id: 'raspagem_terreno',
+  title: 'Raspagem e limpeza manual',
+  why: 'Onde a máquina não entra ou para o acabamento da limpeza: raspar a camada superficial e juntar o entulho à mão.',
+  trigger: 'Aparece quando você marca "Raspagem e limpeza manual" no terreno.',
   pkg: 'terreno',
   apply: (ctx) =>
     ofType(ctx, 'site').flatMap((s) => {
       const m = siteMeasures(s, ctx.elements)
-      return [
-        ...line(
-          ctx,
-          '01.002.001',
-          m.tapumeArea,
-          'preliminares',
-          m.drawnOpenings
-            ? `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${f(m.openingsLength)} m de portões/portas = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`
-            : `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${m.gates} portão(ões) de 4 m = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`,
-          s,
-        ),
-        ...line(ctx, '01.002.010', m.gates, 'preliminares', 'acesso de pessoas, materiais e caminhões', s),
-      ]
+      return m.raspagem ? line(ctx, '01.001.002', m.area, 'preliminares', `${f(m.area)} m² de terreno a raspar e limpar`, s) : []
     }),
 }
 
@@ -313,7 +301,7 @@ const peitoris: BudgetRule = {
 
 export const RULES: BudgetRule[] = [
   limpezaTerreno,
-  tapume,
+  raspagemTerreno,
   placaObra,
   ligacoesProvisorias,
   locacaoObra,
@@ -384,7 +372,7 @@ const missingSite: ModelCheck = (ctx) => {
     {
       id: 'no-site',
       severity: 'info',
-      text: 'Delimite o terreno (aba Canteiro) para o orçamento incluir limpeza, tapume, placa de obra e ligações provisórias.',
+      text: 'Delimite o terreno (aba Canteiro) para o orçamento incluir limpeza, placa de obra e ligações provisórias.',
       pkg: 'terreno',
     },
   ]

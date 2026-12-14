@@ -56,5 +56,8 @@ export function chainClick(event: ToolPointerEvent, onSegment: (start: Vec2, end
 
 /** Next sequential number for a new element of this type. */
 export function nextIndex(type: string): number {
-  return useEditorStore.getState().elements.filter((e: ElementRecord) => e.type === type).length + 1
+  // After the highest number in use, so deleting one never leads to a repeated name.
+  const same = useEditorStore.getState().elements.filter((e: ElementRecord) => e.type === type)
+  const used = same.map((e) => Number(/(\d+)\s*$/.exec(e.name)?.[1] ?? 0))
+  return Math.max(same.length, ...used) + 1
 }

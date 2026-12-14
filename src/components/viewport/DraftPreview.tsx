@@ -9,7 +9,7 @@ import { DIM_FIELDS, dimKind, typedPoint, useDimInput } from '@/modules/dimInput
 const noRaycast = () => null
 const ACCENT = '#2563eb'
 const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw'])
-const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw', 'road.draw', 'wall.draw', 'beam.draw'])
+const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'locacao.draw', 'road.draw', 'tapume.draw', 'wall.draw', 'beam.draw'])
 
 function DimLabel({
   at,

@@ -185,6 +185,34 @@ export function IconContainer(props: IconProps) {
   )
 }
 
+export function IconTapume(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 19V7M9 19V7M15 19V7M21 19V7" />
+      <path d="M3 9h18M3 17h18" />
+    </svg>
+  )
+}
+
+export function IconTapumeContorno(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="1" strokeDasharray="2 2" />
+      <rect x="6" y="7" width="12" height="10" />
+    </svg>
+  )
+}
+
+export function IconTree(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 21v-7" />
+      <path d="M12 3a5 5 0 0 0-4.6 7A4 4 0 0 0 9 17.5h6A4 4 0 0 0 16.6 10 5 5 0 0 0 12 3z" />
+      <path d="M8 21h8" />
+    </svg>
+  )
+}
+
 export function IconTapumePortao(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -382,6 +410,9 @@ const MAP = {
   'facility-escritorio': IconEscritorio,
   'facility-almoxarifado': IconAlmoxarifado,
   'facility-container': IconContainer,
+  tapume: IconTapume,
+  'tapume-contorno': IconTapumeContorno,
+  tree: IconTree,
   'tapume-portao': IconTapumePortao,
   'tapume-porta': IconTapumePorta,
   'yard-baia': IconYardBaia,

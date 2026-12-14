@@ -15,7 +15,7 @@ import type { Vec2 } from '@/types'
 /** Two corners: width (X) and depth (Y). */
 const RECT_TOOLS = new Set(['site.rect', 'room.draw', 'excavation.rect', 'locacao.rect', 'yard.estacionamento'])
 /** Segment from the last point: its length. */
-const CHAIN_TOOLS = new Set(['wall.draw', 'beam.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'road.draw', 'locacao.draw'])
+const CHAIN_TOOLS = new Set(['wall.draw', 'beam.draw', 'floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'road.draw', 'tapume.draw', 'locacao.draw'])
 
 export type DimKind = 'rect' | 'chain'
 

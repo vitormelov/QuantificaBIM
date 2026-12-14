@@ -40,13 +40,16 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
       children: [
         { id: 'site.rect', label: 'Terreno retangular', icon: 'site' },
         { id: 'site.draw', label: 'Terreno irregular', icon: 'site-poly' },
+        { id: 'tree.place', label: 'Árvore (retirar ou manter)', icon: 'tree' },
       ],
     },
     {
       id: 'group.tapume',
       label: 'Tapume',
-      icon: 'tapume-portao',
+      icon: 'tapume',
       children: [
+        { id: 'tapume.draw', label: 'Tapume (trecho a trecho)', icon: 'tapume' },
+        { id: 'tapume.contorno', label: 'Tapume no contorno do terreno', icon: 'tapume-contorno' },
         { id: 'tapume.portao', label: 'Portão (4 m)', icon: 'tapume-portao' },
         { id: 'tapume.porta', label: 'Porta de pedestres (1 m)', icon: 'tapume-porta' },
       ],

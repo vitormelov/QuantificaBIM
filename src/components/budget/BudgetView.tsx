@@ -45,7 +45,7 @@ export function BudgetView() {
 
   const siteStats = [
     { label: 'Terreno', value: formatArea(sumCode(lines, (c) => c === '01.001.001')) },
-    { label: 'Tapume', value: formatArea(sumCode(lines, (c) => c === '01.002.001')) },
+    { label: 'Tapume', value: formatArea(sumCode(lines, (c) => c === '01.002.001' || c === '01.002.002')) },
     { label: 'Locação da obra', value: formatArea(sumCode(lines, (c) => c === '01.005.001')) },
     { label: 'Barracões', value: formatArea(sumCode(lines, (c) => c === '01.006.001')) },
     { label: 'Containers', value: `${formatNumber(lines.filter((l) => l.code === '01.007.020').reduce((a, l) => a + l.quantity, 0), 0)} un` },

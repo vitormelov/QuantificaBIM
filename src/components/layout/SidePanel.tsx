@@ -33,7 +33,8 @@ import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
 import { excavationMeasures } from '@/modules/site/excavation'
 import { getFacilityProps, getLocacaoProps, getRoadProps } from '@/modules/site/canteiro'
 import { slabMeasures } from '@/modules/structure/slab'
-import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
+import { siteMeasures } from '@/modules/site'
+import { tapumeMeasures } from '@/modules/site/tapume'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
 import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
 import { CATEGORY_LABELS } from '@/data/costCatalog'
@@ -230,7 +231,6 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       })}
 
       {isHosted && <OpeningPosition element={element} elements={elements} />}
-      {element.type === 'site' && <TapumeSides site={element} />}
       {element.type === 'footing' && <BlockPiles footing={element} elements={elements} />}
       {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
       {element.type === 'column' && <ColumnFinishes column={element} elements={elements} />}
@@ -692,41 +692,6 @@ function FootingColumnLink({ footing, elements }: { footing: ElementRecord; elem
   )
 }
 
-/** Which sides of the lot get tapume — same switch as clicking the side in 3D. */
-function TapumeSides({ site }: { site: ElementRecord }) {
-  const tapumeRuleOff = useEditorStore((s) => s.budget.disabledRules.includes('tapume'))
-  const sides = siteSides(site)
-  return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
-      <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Tapume por lado</p>
-      <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-        {tapumeRuleOff
-          ? 'O tapume está desligado para todo o projeto (Orçamento → Assistente).'
-          : 'Desmarque os lados que não precisam de tapume (ex.: muro do vizinho). Também dá para clicar no tapume, no 3D, com a ferramenta Selecionar.'}
-      </p>
-      <ul className="flex flex-col gap-1">
-        {sides.map((side) => (
-          <li key={side.index}>
-            <label className="flex cursor-pointer items-center justify-between gap-2 rounded px-1 py-0.5 text-sm hover:bg-[var(--color-bg)]">
-              <span className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={side.on}
-                  disabled={tapumeRuleOff}
-                  onChange={() => toggleTapumeSide(site, side.index)}
-                  className="h-4 w-4 accent-[var(--color-accent)]"
-                />
-                Lado {side.index + 1}
-              </span>
-              <span className="tabular-nums text-[var(--color-text-muted)]">{formatLength(side.length)}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 /** Door/window position as clear distances to the wall's two corners. */
 function OpeningPosition({ element, elements }: { element: ElementRecord; elements: ElementRecord[] }) {
   const wall = elements.find((e) => e.id === element.relations.hostId)
@@ -793,8 +758,10 @@ function QuickStart() {
       <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
       {pkg === 'terreno' ? (
         <p>
-          <b>Terreno (2)</b>: dois cliques nos cantos do lote (limpeza, tapume, placa e ligações
-          provisórias entram sozinhos). Depois, um clique coloca o <b>Refeitório</b>, os{' '}
+          <b>Terreno (2)</b>: dois cliques nos cantos do lote (limpeza, placa e ligações
+          provisórias entram sozinhos; no painel, limpeza mecânica e raspagem). <b>Árvores</b>: um
+          clique em cada uma, para retirar ou manter. <b>Tapume</b>: desenhe trecho a trecho, como o
+          arruamento, ou um clique dentro do terreno para cercá-lo todo. Depois, um clique coloca o <b>Refeitório</b>, os{' '}
           <b>Banheiros</b>, o <b>Escritório</b>, o <b>Almoxarifado</b> ou um <b>Container</b> — no
           painel escolha barracão de madeira ou container. <b>Arruamento</b> se desenha como parede;{' '}
           <b>Locação</b> é o gabarito em volta da obra. <b>Portão</b> e <b>Porta</b>: clique em cima do tapume. <b>Baias</b> de brita e areias, <b>centrais</b> de concreto, formas e armação : um clique onde ficam. <b>Estacionamento</b>: dois cliques nos cantos; dentro dele, <b>vagas</b> de carro, moto e bicicleta (clicando ao lado de uma, a próxima encosta nela).
@@ -960,7 +927,17 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
     return [
       { label: 'Área do terreno', value: formatArea(m.area) },
       { label: 'Perímetro (divisas)', value: formatLength(m.perimeter) },
-      { label: 'Tapume', value: `${formatLength(m.tapumeLength)} × ${formatNumber(m.tapumeHeight)} m` },
+      ...(m.trees.total > 0
+        ? [{ label: 'Árvores no terreno', value: `${m.trees.remove} a retirar, ${m.trees.keep} a manter` }]
+        : []),
+    ]
+  }
+  if (element.type === 'tapume') {
+    const m = tapumeMeasures(element)
+    return [
+      { label: 'Comprimento', value: formatLength(m.length) },
+      ...(m.openings > 0 ? [{ label: `Vãos (${m.openings} portão/porta)`, value: `− ${formatLength(m.openingsLength)}` }] : []),
+      { label: 'Área de tapume', value: `${formatArea(m.area)} (${formatLength(m.net)} × ${formatNumber(m.height)} m)` },
     ]
   }
   if (element.type === 'pile') {

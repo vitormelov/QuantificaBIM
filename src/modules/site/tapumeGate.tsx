@@ -10,13 +10,11 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { formatNumber } from '@/utils/format'
-import { getOpeningProps, getSiteProps, openingSpan, siteSides } from '@/modules/site'
-
-export { getOpeningProps, openingSpan }
+import { getTapumeProps, openingOnTapume } from '@/modules/site/tapume'
 
 /*
- * Portão e porta do tapume: placed on a side of the lot, they open a gap in the tapume
- * (which is billed without that width) and are billed one by one.
+ * Portão e porta do tapume: placed on a tapume stretch, they open a gap in it (the
+ * tapume is billed without that width) and are billed one by one.
  */
 
 export const OPENING_KINDS = {
@@ -33,30 +31,29 @@ const pointAt = (a: Vec2, b: Vec2, len: number, d: number): Vec2 => [
   a[1] + ((b[1] - a[1]) * d) / len,
 ]
 
-/** The side of a lot closest to `p` (within REACH), with the distance along it. */
-function nearestSide(p: Vec2) {
+/** The tapume stretch closest to `p` (within REACH), with the distance along it. */
+function nearestTapume(p: Vec2) {
   const store = useEditorStore.getState()
-  let best: { site: ElementRecord; side: number; along: number; dist: number } | null = null
-  for (const site of store.elements) {
-    if (site.type !== 'site') continue
-    for (const sd of siteSides(site)) {
-      if (sd.length < 0.1) continue
-      const dx = (sd.b[0] - sd.a[0]) / sd.length
-      const dz = (sd.b[1] - sd.a[1]) / sd.length
-      const along = Math.min(Math.max((p[0] - sd.a[0]) * dx + (p[1] - sd.a[1]) * dz, 0), sd.length)
-      const q = pointAt(sd.a, sd.b, sd.length, along)
-      const dist = Math.hypot(p[0] - q[0], p[1] - q[1])
-      if (dist <= REACH && (!best || dist < best.dist)) best = { site, side: sd.index, along, dist }
-    }
+  let best: { tapume: ElementRecord; along: number; dist: number } | null = null
+  for (const t of store.elements) {
+    if (t.type !== 'tapume') continue
+    const { start: a, end: b, length } = getTapumeProps(t)
+    if (length < 0.1) continue
+    const dx = (b[0] - a[0]) / length
+    const dz = (b[1] - a[1]) / length
+    const along = Math.min(Math.max((p[0] - a[0]) * dx + (p[1] - a[1]) * dz, 0), length)
+    const q = pointAt(a, b, length, along)
+    const dist = Math.hypot(p[0] - q[0], p[1] - q[1])
+    if (dist <= REACH && (!best || dist < best.dist)) best = { tapume: t, along, dist }
   }
   return best
 }
 
 function placeOpening(kind: OpeningKind, p: Vec2) {
   const store = useEditorStore.getState()
-  const hit = nearestSide(p)
+  const hit = nearestTapume(p)
   if (!hit) {
-    store.notify(`Clique em cima do tapume (na divisa do terreno) para pôr ${kind === 'porta' ? 'a porta' : 'o portão'}`)
+    store.notify(`Clique em cima de um tapume para pôr ${kind === 'porta' ? 'a porta' : 'o portão'} (desenhe o tapume antes)`)
     return
   }
   const same = store.elements.filter((e) => e.type === 'tapumeOpening' && e.props.kind === kind).length
@@ -64,9 +61,9 @@ function placeOpening(kind: OpeningKind, p: Vec2) {
   store.addElement(
     tapumeOpeningModule.create({
       name: same === 0 ? label : `${label} ${same + 1}`,
-      props: { kind, side: hit.side, at: Number(hit.along.toFixed(2)), width: OPENING_KINDS[kind].width },
-      relations: { hostId: hit.site.id },
-      placement: { ...hit.site.placement },
+      props: { kind, side: 0, at: Number(hit.along.toFixed(2)), width: OPENING_KINDS[kind].width },
+      relations: { hostId: hit.tapume.id },
+      placement: { ...hit.tapume.placement },
     }),
   )
 }
@@ -86,15 +83,14 @@ const FRAME = '#5b4630'
 const LEAF = '#9a7445'
 
 function OpeningMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
-  const site = useEditorStore((s) => s.elements.find((e) => e.id === element.relations.hostId))
+  const host = useEditorStore((s) => s.elements.find((e) => e.id === element.relations.hostId))
   const baseY = useElementBaseY(element)
-  if (!site) return null
-  const span = openingSpan(element, site)
+  if (!host || host.type !== 'tapume') return null
+  const span = openingOnTapume(element, host)
   if (!span) return null
-  const { side } = span
-  const height = getSiteProps(site).tapumeHeight
-  const mid = pointAt(side.a, side.b, side.length, span.at)
-  const yaw = wallYaw(side.a, side.b)
+  const height = span.height
+  const mid = pointAt(span.a, span.b, span.length, span.at)
+  const yaw = wallYaw(span.a, span.b)
   const porta = span.kind === 'porta'
   // Leaves: two for the portão, one for the porta (door height, tapume above it).
   const leafH = porta ? Math.min(2.1, height) : height - 0.05
@@ -182,20 +178,22 @@ export const tapumeOpeningModule: ElementModule = {
     return { width: OPENING_KINDS[kind].width, ...patch }
   },
   geometry: (el) => {
-    const site = useEditorStore.getState().elements.find((e) => e.id === el.relations.hostId)
-    const span = site ? openingSpan(el, site) : null
+    const host = useEditorStore.getState().elements.find((e) => e.id === el.relations.hostId)
+    const span = host?.type === 'tapume' ? openingOnTapume(el, host) : null
     if (!span) return { vertices: [] }
-    const { a, b, length } = span.side
+    const { a, b, length } = span
     return { vertices: [pointAt(a, b, length, span.from), pointAt(a, b, length, span.to)] }
   },
   quantify: (el, ctx) => {
-    const o = getOpeningProps(el)
-    const k = OPENING_KINDS[o.kind]
+    const kind: OpeningKind = el.props.kind === 'porta' ? 'porta' : 'portao'
+    const k = OPENING_KINDS[kind]
+    const width = Number(el.props.width ?? k.width)
+    const host = ctx.elements.find((e) => e.id === el.relations.hostId)
     const line = lineFromCatalog(ctx.catalog, k.code, 1, 'preliminares', el.id, el.type)
     return compactLines([
       line
         ? {
-            ...because(line, `${k.label.toLowerCase()} de ${formatNumber(o.width)} m no tapume (lado ${o.side + 1})`)!,
+            ...because(line, `${k.label.toLowerCase()} de ${formatNumber(width)} m no ${host?.name ?? 'tapume'}`)!,
             primary: true,
           }
         : null,
@@ -212,7 +210,7 @@ export const tapumeOpeningModule: ElementModule = {
       ],
     },
     { key: 'width', label: 'Largura do vão', type: 'number', unit: 'm', min: 0.6, max: 12, step: 0.1 },
-    { key: 'at', label: 'Posição no lado (do 1º canto ao meio)', type: 'number', unit: 'm', min: 0, max: 500, step: 0.1 },
+    { key: 'at', label: 'Posição no tapume (do início do trecho ao meio)', type: 'number', unit: 'm', min: 0, max: 500, step: 0.1 },
   ],
   tools: [openingTool('portao'), openingTool('porta')],
   Render: memo(OpeningMesh),

@@ -648,7 +648,7 @@ function EndpointGrips() {
   useEditorStore((s) => s.activePackage)
   const label = useGripDrag((s) => s.label)
   const el = selectedIds.length === 1 ? elements.find((e) => e.id === selectedIds[0]) : undefined
-  if (!el || activeToolId !== 'select' || (el.type !== 'wall' && el.type !== 'beam' && el.type !== 'road')) return null
+  if (!el || activeToolId !== 'select' || (el.type !== 'wall' && el.type !== 'beam' && el.type !== 'road' && el.type !== 'tapume')) return null
   if (!Array.isArray(el.props.start) || !Array.isArray(el.props.end)) return null
   if (!isEditable(el, useEditorStore.getState())) return null
   const level = levels.find((l) => l.id === el.placement.levelId)
@@ -665,8 +665,8 @@ function EndpointGrips() {
     <>
       <Grip el={el} which="start" y={y} />
       <Grip el={el} which="end" y={y} />
-      {el.type === 'road' && <ContinueRoad el={el} which="start" y={y} />}
-      {el.type === 'road' && <ContinueRoad el={el} which="end" y={y} />}
+      {(el.type === 'road' || el.type === 'tapume') && <ContinueRoad el={el} which="start" y={y} />}
+      {(el.type === 'road' || el.type === 'tapume') && <ContinueRoad el={el} which="end" y={y} />}
       {label && (
         <Html position={label.at} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div className="-translate-y-5 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
@@ -710,11 +710,11 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
     const store = useEditorStore.getState()
     const before = structuredClone(store.elements)
     const other = el.props[which === 'start' ? 'end' : 'start'] as Vec2
-    // Arruamento works as a polyline: the ends of other stretches at this point move along.
+    // Arruamento and tapume work as polylines: the ends of other stretches at this point move along.
     const linked: { id: string; key: 'start' | 'end' }[] =
-      el.type === 'road'
+      el.type === 'road' || el.type === 'tapume'
         ? before.flatMap((x) =>
-            x.type !== 'road' || x.id === el.id || x.placement.levelId !== el.placement.levelId
+            x.type !== el.type || x.id === el.id || x.placement.levelId !== el.placement.levelId
               ? []
               : (['start', 'end'] as const)
                   .filter((k) => {
@@ -820,21 +820,21 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
   )
 }
 
-/** "+" next to an end of the selected arruamento: goes on drawing from that point. */
+/** "+" next to an end of the selected arruamento or tapume: goes on drawing from that point. */
 function ContinueRoad({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: number }) {
   const p = el.props[which] as Vec2
   return (
     <Html position={[p[0], y, p[1]]} zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
       <button
         type="button"
-        title="Continuar o arruamento a partir desta ponta"
+        title={`Continuar o ${el.type === 'tapume' ? 'tapume' : 'arruamento'} a partir desta ponta`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
           const store = useEditorStore.getState()
-          // The new stretch keeps this one's largura and pavimento.
+          // The new stretch keeps this one's settings (largura, pavimento, altura, material).
           rememberAll(el)
-          store.setActiveTool('road.draw')
+          store.setActiveTool(el.type === 'tapume' ? 'tapume.draw' : 'road.draw')
           store.setDraftVertices([p])
           store.notify('Continue clicando (ou Tab para digitar o comprimento) · Esc termina')
         }}
@@ -1142,9 +1142,17 @@ function ViewportHints() {
       case 'spot.bicicleta':
         return 'Clique dentro da área de estacionamento onde fica cada vaga (quantas quiser) · gire 90° no painel ou com a tecla de girar · Esc termina'
       case 'tapume.portao':
-        return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
+        return 'Clique em cima de um tapume onde fica o portão de 4 m · largura e posição no painel · Esc termina'
       case 'tapume.porta':
-        return 'Clique em cima do tapume (divisa do terreno) onde fica a porta de pedestres · Esc termina'
+        return 'Clique em cima de um tapume onde fica a porta de pedestres · Esc termina'
+      case 'tapume.draw':
+        return draftVertices.length === 0
+          ? 'Tapume: clique no início · snap nas quinas do terreno'
+          : 'Clique para continuar o tapume · Tab digita o comprimento · altura e material no painel · Esc termina'
+      case 'tapume.contorno':
+        return 'Clique dentro do terreno: o tapume é criado em todos os lados (depois apague os que não precisam) · Esc termina'
+      case 'tree.place':
+        return 'Clique onde fica cada árvore · no painel: retirar ou manter, e o porte do tronco · Esc termina'
       case 'facility.refeitorio':
       case 'facility.banheiro':
       case 'facility.escritorio':

@@ -108,6 +108,10 @@ export function verticalExtent(el: ElementRecord, levels: Level[]): [number, num
       return [y, y + 3]
     case 'tapumeOpening':
       return [y, y + 2.2]
+    case 'tapume':
+      return [y, y + n(p.height, 2.2)]
+    case 'tree':
+      return [y, y + 3]
     case 'excavation':
       return [y - n(p.depth, 1), y]
     case 'floor':

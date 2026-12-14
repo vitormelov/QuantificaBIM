@@ -112,6 +112,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.022', description: 'Locação de serra circular de bancada', unit: 'mês', type: 'equipamento', price: 230.0 },
   { code: 'EQ.023', description: 'Locação de policorte e dobradeira manual de vergalhões', unit: 'mês', type: 'equipamento', price: 260.0 },
   { code: 'MA.095', description: 'Telha metálica trapezoidal galvanizada 0,43 mm', unit: 'm²', type: 'material', price: 48.0 },
+  { code: 'EQ.024', description: 'Motosserra', unit: 'h', type: 'equipamento', price: 14.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
 
@@ -561,6 +562,41 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('EQ.005', 0.004), c('MO.002', 0.02)],
+  },
+  {
+    code: '01.001.002',
+    description: 'Raspagem e limpeza manual do terreno',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MO.002', 0.18)],
+  },
+  {
+    code: '01.001.010',
+    description: 'Corte, destocamento e remoção de árvore com tronco até 15 cm',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.024', 0.5), c('MO.002', 2)],
+  },
+  {
+    code: '01.001.011',
+    description: 'Corte, destocamento e remoção de árvore com tronco de 15 a 30 cm',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.024', 1.5), c('EQ.005', 0.5), c('MO.002', 5)],
+  },
+  {
+    code: '01.001.012',
+    description: 'Corte, destocamento e remoção de árvore com tronco acima de 30 cm',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.024', 3), c('EQ.005', 1.5), c('EQ.006', 1), c('MO.002', 10)],
+  },
+  {
+    code: '01.002.002',
+    description: 'Tapume em telha metálica trapezoidal h=2,20m, inclusive estrutura de madeira',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.095', 1.1), c('MA.063', 1.2), c('MA.064', 0.1), c('MO.003', 0.45), c('MO.002', 0.45)],
   },
   {
     code: '01.002.001',
