@@ -11,6 +11,7 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial } from '@/modules/appearance'
 import { nextIndex } from '@/modules/drawing'
 import {
   activeLevelHeight,
@@ -297,9 +298,7 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
     }
   }, [x, z, baseY, m.height, m.topOffsetX, m.topOffsetY])
 
-  const material = (
-    <meshStandardMaterial key={materialKey(ghost)} color={m.color} roughness={0.85} {...ghostMaterial(ghost)} />
-  )
+  const material = <SurfaceMaterial kind="concreto" element={element} color={m.color} roughness={0.85} ghost={ghost} />
   const shape = (len: number) =>
     m.circular ? (
       <cylinderGeometry args={[m.diameter / 2, m.diameter / 2, len, 28]} />
@@ -418,6 +417,7 @@ export const columnModule: ElementModule = {
     return compactLines(lines)
   },
   propertiesSchema: [
+    lookField,
     {
       key: 'section',
       label: 'Seção',

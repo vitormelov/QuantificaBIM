@@ -9,7 +9,8 @@ import { isSelfIntersecting, polygonArea, polygonPerimeter } from '@/geometry/po
 import { createHorizontalShape } from '@/geometry/shape'
 import { defaultPlacement } from '@/utils/levels'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
-import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
+import { elementClick, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial } from '@/modules/appearance'
 import { nextIndex, polygonClick } from '@/modules/drawing'
 import {
   CODES,
@@ -99,7 +100,7 @@ function SlabMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
       userData={{ elementId: element.id }}
     >
       <extrudeGeometry args={[createHorizontalShape(vertices), { depth: thickness, bevelEnabled: false }]} />
-      <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.9} {...ghostMaterial(ghost)} />
+      <SurfaceMaterial kind="concreto" element={element} color={color} ghost={ghost} />
       {selected && <SelectionEdges />}
     </mesh>
   )
@@ -172,6 +173,7 @@ export const slabModule: ElementModule = {
     return { ...patch, thickness: DEFAULT_THICKNESS[kind] ?? el.props.thickness }
   },
   propertiesSchema: [
+    lookField,
     {
       key: 'mode',
       label: 'Posição',

@@ -11,7 +11,8 @@ import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { distance2 } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
+import { elementClick, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial } from '@/modules/appearance'
 import { nextIndex } from '@/modules/drawing'
 import {
   CALICE_GAP,
@@ -271,15 +272,7 @@ function FootingMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
     // The geometry only depends on these numbers (poly compared by value).
   }, [JSON.stringify(m.poly), bottom, top, m.top?.h0, m.top?.kx, m.top?.kz])
 
-  const material = (
-    <meshStandardMaterial
-      key={materialKey(ghost)}
-      color={m.color}
-      roughness={0.9}
-      side={THREE.DoubleSide}
-      {...ghostMaterial(ghost)}
-    />
-  )
+  const material = <SurfaceMaterial kind="concreto" element={element} color={m.color} ghost={ghost} side={THREE.DoubleSide} />
 
   // Cálice walls on top: two along X (full outer width) and two along Z between them.
   const c = m.calice
@@ -407,6 +400,7 @@ export const footingModule: ElementModule = {
     return compactLines(lines)
   },
   propertiesSchema: [
+    lookField,
     {
       key: 'kind',
       label: 'Tipo',

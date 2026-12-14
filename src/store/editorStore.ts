@@ -126,6 +126,9 @@ export interface EditorState {
   configureAutosave: () => void
   touchAutosave: () => void
   updateMeta: (patch: Partial<ProjectMeta>) => void
+  /** 3D look: real materials (concrete, blocks…) or plain colors */
+  appearance: 'material' | 'cor'
+  setAppearance: (mode: 'material' | 'cor') => void
   /** Faixa da vista of each floor plan (by level id); missing → default preset */
   viewRanges: Record<string, ViewRange>
   setViewRange: (levelId: string, range: ViewRange) => void
@@ -607,6 +610,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     persistenceBridge.schedule()
   },
 
+  appearance: localStorage.getItem('quantifica.appearance') === 'cor' ? 'cor' : 'material',
+  setAppearance: (mode) => {
+    localStorage.setItem('quantifica.appearance', mode)
+    set({ appearance: mode })
+  },
   viewRanges: {},
   setViewRange: (levelId, range) => {
     set({ viewRanges: { ...get().viewRanges, [levelId]: range } })

@@ -6,7 +6,8 @@ import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { wallCenter, wallLength, wallYaw } from '@/geometry/wall'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
+import { elementClick, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial } from '@/modules/appearance'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import {
   CODES,
@@ -66,7 +67,7 @@ function BeamMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
       userData={{ elementId: element.id }}
     >
       <boxGeometry args={[b.width, b.height, length]} />
-      <meshStandardMaterial key={materialKey(ghost)} color={b.color} roughness={0.85} {...ghostMaterial(ghost)} />
+      <SurfaceMaterial kind="concreto" element={element} color={b.color} roughness={0.85} ghost={ghost} />
       {selected && <SelectionEdges />}
     </mesh>
   )
@@ -109,6 +110,7 @@ export const beamModule: ElementModule = {
     )
   },
   propertiesSchema: [
+    lookField,
     { key: 'width', label: 'Largura b', type: 'number', unit: 'm', min: 0.12, max: 0.6, step: 0.01 },
     { key: 'height', label: 'Altura h', type: 'number', unit: 'm', min: 0.2, max: 1.5, step: 0.05 },
     steelRateField(95),

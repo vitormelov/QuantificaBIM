@@ -928,6 +928,8 @@ function ViewControls() {
   const ceilingsHidden = hiddenTypes.includes('ceiling')
   const plan = useEditorStore((s) => s.viewMode === 'planta')
   const sectionOn = useSectionBox((s) => s.enabled)
+  const appearance = useEditorStore((s) => s.appearance)
+  const setAppearance = useEditorStore((s) => s.setAppearance)
   const on = 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
 
   const btn =
@@ -968,6 +970,14 @@ function ViewControls() {
         </>
       )}
       <div className="mx-0.5 h-4 w-px bg-[var(--color-border)]" />
+      <button
+        type="button"
+        className={btn}
+        onClick={() => setAppearance(appearance === 'material' ? 'cor' : 'material')}
+        title="Alternar entre a aparência real dos materiais e as cores de cada elemento"
+      >
+        {appearance === 'material' ? 'Materiais' : 'Cores'}
+      </button>
       <button
         type="button"
         className={`${btn} ${ceilingsHidden ? 'text-[var(--color-accent)]' : ''}`}

@@ -11,7 +11,8 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { pointInPolygon } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
 import { PILE_DIAMETERS, pileCode } from '@/data/costCatalog'
-import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
+import { elementClick, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial } from '@/modules/appearance'
 import { nextIndex } from '@/modules/drawing'
 import { CODES } from '@/modules/structure/common'
 import { footingFootprint, getFootingProps } from '@/modules/structure/footing'
@@ -175,7 +176,7 @@ function PileMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         userData={{ elementId: element.id }}
       >
         <cylinderGeometry args={[r, r, p.length, 24]} />
-        <meshStandardMaterial key={materialKey(ghost)} color={PILE_COLOR} roughness={0.95} {...ghostMaterial(ghost)} />
+        <SurfaceMaterial kind="concreto" element={element} color={PILE_COLOR} roughness={0.95} ghost={ghost} />
         {selected && <SelectionEdges />}
       </mesh>
       {/* Buried: mark it on the ground so you can see and click where it is. */}
@@ -232,6 +233,7 @@ export const pileModule: ElementModule = {
     ])
   },
   propertiesSchema: [
+    lookField,
     {
       key: 'diameter',
       label: 'Diâmetro',

@@ -1,0 +1,267 @@
+import * as THREE from 'three'
+import type { ElementRecord } from '@/types'
+import { useEditorStore } from '@/store/editorStore'
+import { ghostMaterial, materialKey } from '@/modules/shared'
+
+/*
+ * Aparência dos materiais: concrete looks like concrete, ceramic block walls like ceramic
+ * blocks… Procedural textures at real size (a 39×19 cm block, 1 cm joints), projected from
+ * world coordinates (triplanar), so they fit any shape and wall courses line up.
+ * The colors stay available: globally ("Cores" in the view bar) or per element
+ * (Aparência → "Cor (destaque)").
+ */
+
+export type SurfaceKind = 'concreto' | 'bloco_ceramico' | 'bloco_concreto' | 'tijolo'
+
+interface Spec {
+  /** Real size of one texture tile (m): width, height */
+  tile: [number, number]
+  draw: (g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number) => void
+}
+
+function seeded(seed: number) {
+  let x = seed
+  return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
+}
+
+function speckle(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, n: number, dark: number, light: number, alpha: number) {
+  for (let i = 0; i < n; i++) {
+    const v = Math.floor(dark + rnd() * (light - dark))
+    g.fillStyle = `rgba(${v},${v},${v},${alpha})`
+    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2)
+  }
+}
+
+/** Running-bond masonry: units of uw×uh (m) with joints of j (m), in a tile of tw×th (m). */
+function masonry(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  rnd: () => number,
+  o: { tw: number; th: number; uw: number; uh: number; j: number; mortar: string; tone: () => string; holes?: boolean },
+) {
+  const px = w / o.tw
+  const py = h / o.th
+  g.fillStyle = o.mortar
+  g.fillRect(0, 0, w, h)
+  speckle(g, w, h, rnd, 1500, 140, 200, 0.25)
+  const mw = o.uw + o.j
+  const mh = o.uh + o.j
+  const rows = Math.round(o.th / mh)
+  for (let r = 0; r < rows; r++) {
+    const shift = r % 2 ? mw / 2 : 0
+    for (let x = -mw; x < o.tw + mw; x += mw) {
+      const x0 = (x + shift + o.j / 2) * px
+      const y0 = (r * mh + o.j / 2) * py
+      const uw = o.uw * px
+      const uh = o.uh * py
+      g.fillStyle = o.tone()
+      g.fillRect(x0, y0, uw, uh)
+      // unit texture: small grains and a soft shade at the bottom
+      for (let k = 0; k < (uw * uh) / 40; k++) {
+        g.fillStyle = `rgba(0,0,0,${0.04 + rnd() * 0.06})`
+        g.fillRect(x0 + rnd() * uw, y0 + rnd() * uh, 1 + rnd() * 1.5, 1 + rnd() * 1.5)
+      }
+      g.fillStyle = 'rgba(0,0,0,0.08)'
+      g.fillRect(x0, y0 + uh - 2, uw, 2)
+      g.fillStyle = 'rgba(255,255,255,0.08)'
+      g.fillRect(x0, y0, uw, 2)
+    }
+  }
+}
+
+const SPECS: Record<SurfaceKind, Spec> = {
+  concreto: {
+    tile: [1.2, 1.2],
+    draw: (g, w, h, rnd) => {
+      g.fillStyle = '#b3b0a9'
+      g.fillRect(0, 0, w, h)
+      // soft clouds (water marks / cement variation)
+      for (let i = 0; i < 40; i++) {
+        const r = 30 + rnd() * 120
+        const x = rnd() * w
+        const y = rnd() * h
+        const grad = g.createRadialGradient(x, y, 0, x, y, r)
+        const v = rnd() > 0.5 ? '255,255,255' : '60,58,55'
+        grad.addColorStop(0, `rgba(${v},0.07)`)
+        grad.addColorStop(1, `rgba(${v},0)`)
+        g.fillStyle = grad
+        g.fillRect(x - r, y - r, r * 2, r * 2)
+      }
+      speckle(g, w, h, rnd, 9000, 80, 220, 0.18)
+      // air pores (bug holes)
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = `rgba(40,38,35,${0.25 + rnd() * 0.3})`
+        g.beginPath()
+        g.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 1.6, 0, Math.PI * 2)
+        g.fill()
+      }
+      // faint formwork joint
+      g.fillStyle = 'rgba(70,68,64,0.18)'
+      g.fillRect(0, h / 2, w, 1.5)
+    },
+  },
+  bloco_ceramico: {
+    tile: [0.8, 0.8],
+    draw: (g, w, h, rnd) =>
+      masonry(g, w, h, rnd, {
+        tw: 0.8,
+        th: 0.8,
+        uw: 0.39,
+        uh: 0.19,
+        j: 0.01,
+        mortar: '#bdb5a8',
+        tone: () => {
+          const t = rnd()
+          return `rgb(${Math.round(186 + t * 22)},${Math.round(98 + t * 18)},${Math.round(62 + t * 14)})`
+        },
+      }),
+  },
+  bloco_concreto: {
+    tile: [0.8, 0.8],
+    draw: (g, w, h, rnd) =>
+      masonry(g, w, h, rnd, {
+        tw: 0.8,
+        th: 0.8,
+        uw: 0.39,
+        uh: 0.19,
+        j: 0.01,
+        mortar: '#a9a59d',
+        tone: () => {
+          const v = Math.round(150 + rnd() * 22)
+          return `rgb(${v},${v - 2},${v - 6})`
+        },
+      }),
+  },
+  tijolo: {
+    // brick 19 × 5,5 cm + 1 cm joints → module 20 × 6,5 cm
+    tile: [0.8, 0.78],
+    draw: (g, w, h, rnd) =>
+      masonry(g, w, h, rnd, {
+        tw: 0.8,
+        th: 0.78,
+        uw: 0.19,
+        uh: 0.055,
+        j: 0.01,
+        mortar: '#c9c1b4',
+        tone: () => {
+          const t = rnd()
+          return `rgb(${Math.round(160 + t * 40)},${Math.round(70 + t * 22)},${Math.round(48 + t * 14)})`
+        },
+      }),
+  },
+}
+
+const cache = new Map<SurfaceKind, THREE.CanvasTexture>()
+
+export function surfaceTexture(kind: SurfaceKind): THREE.CanvasTexture {
+  const hit = cache.get(kind)
+  if (hit) return hit
+  const spec = SPECS[kind]
+  const w = 512
+  const h = Math.round((512 * spec.tile[1]) / spec.tile[0])
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const g = canvas.getContext('2d')!
+  spec.draw(g, w, h, seeded(kind.length * 7919 + 17))
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  cache.set(kind, tex)
+  return tex
+}
+
+/** Triplanar mapping from world coordinates: 1 texture tile = `tile` meters on any face. */
+function triplanar(tile: [number, number]) {
+  return (shader: THREE.WebGLProgramParametersWithUniforms) => {
+    shader.uniforms.triScale = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTriPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vTriNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;\nuniform vec2 triScale;')
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec3 triW = pow(abs(normalize(vTriNormal)), vec3(4.0));
+          triW /= (triW.x + triW.y + triW.z);
+          vec4 triX = texture2D(map, vec2(vTriPos.z, vTriPos.y) * triScale);
+          vec4 triY = texture2D(map, vec2(vTriPos.x, vTriPos.z) * triScale);
+          vec4 triZ = texture2D(map, vec2(vTriPos.x, vTriPos.y) * triScale);
+          diffuseColor *= triX * triW.x + triY * triW.y + triZ * triW.z;
+        #endif`,
+      )
+  }
+}
+
+/** True when the element should show its color instead of the material. */
+export function showsColor(element: ElementRecord | undefined, mode: 'material' | 'cor') {
+  return mode === 'cor' || element?.props.look === 'cor'
+}
+
+/** The "Aparência" field of the properties panel. */
+export const lookField = {
+  key: 'look',
+  label: 'Aparência',
+  type: 'select' as const,
+  options: [
+    { value: 'material', label: 'Material (concreto, bloco…)' },
+    { value: 'cor', label: 'Cor (destaque)' },
+  ],
+}
+
+/**
+ * Material of a structural / masonry piece: its real look, or its color when the view is in
+ * "Cores" or the element is highlighted.
+ */
+export function SurfaceMaterial({
+  kind,
+  element,
+  color,
+  ghost,
+  roughness = 0.9,
+  side,
+}: {
+  kind: SurfaceKind
+  element?: ElementRecord
+  color: string
+  ghost?: boolean
+  roughness?: number
+  side?: THREE.Side
+}) {
+  const mode = useEditorStore((s) => s.appearance)
+  const colored = showsColor(element, mode)
+  if (colored) {
+    return (
+      <meshStandardMaterial
+        key={`${materialKey(ghost)}-cor`}
+        color={color}
+        roughness={roughness}
+        metalness={0}
+        side={side}
+        {...ghostMaterial(ghost)}
+      />
+    )
+  }
+  const spec = SPECS[kind]
+  return (
+    <meshStandardMaterial
+      key={`${materialKey(ghost)}-${kind}`}
+      color="#ffffff"
+      map={surfaceTexture(kind)}
+      roughness={roughness}
+      metalness={0}
+      side={side}
+      onBeforeCompile={triplanar(spec.tile)}
+      customProgramCacheKey={() => 'triplanar'}
+      {...ghostMaterial(ghost)}
+    />
+  )
+}

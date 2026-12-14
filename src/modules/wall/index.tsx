@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
-import type { Vec2 } from '@/types'
+import type { ElementRecord, Vec2 } from '@/types'
 import {
   buildWallBoxes,
   getWallProps,
@@ -16,7 +16,8 @@ import { useEditorStore } from '@/store/editorStore'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
-import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
+import { elementClick, SelectionEdges } from '@/modules/shared'
+import { lookField, SurfaceMaterial, type SurfaceKind } from '@/modules/appearance'
 
 const MATERIAL_CODES: Record<string, string> = {
   bloco_ceramico: '04.010.001',
@@ -29,6 +30,12 @@ const FINISH_CODES: Record<string, string[]> = {
   reboco: ['04.020.001', '04.020.010', '09.002.001', '09.001.001'],
   gesso: ['04.020.020', '09.001.001'],
   aparente: ['09.003.001'],
+}
+
+/** Look of the wall: the block it is made of. */
+function wallSurface(el: ElementRecord): SurfaceKind {
+  const m = String(el.props.material ?? 'bloco_ceramico')
+  return m === 'bloco_concreto' || m === 'tijolo' ? m : 'bloco_ceramico'
 }
 
 function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
@@ -57,13 +64,7 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
       {boxes.map((b, i) => (
         <mesh key={i} position={[0, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]}>
           <boxGeometry args={[thickness, b.y1 - b.y0, b.z1 - b.z0]} />
-          <meshStandardMaterial
-            key={materialKey(ghost)}
-            color={color}
-            roughness={0.9}
-            metalness={0}
-            {...ghostMaterial(ghost)}
-          />
+          <SurfaceMaterial kind={wallSurface(element)} element={element} color={color} ghost={ghost} />
           {selected && <SelectionEdges />}
         </mesh>
       ))}
@@ -143,6 +144,7 @@ export const wallModule: ElementModule = {
     ])
   },
   propertiesSchema: [
+    lookField,
     { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 2, max: 6, step: 0.05 },
     { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.09, max: 0.4, step: 0.01 },
     { key: 'color', label: 'Cor', type: 'color' },
