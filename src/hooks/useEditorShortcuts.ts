@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
-import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
+import { groupToolId, TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { sectionBoxAroundSelection } from '@/components/viewport/SectionBox'
 import { rotateSelection90 } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, startMove, useCopyTool } from '@/modules/copy'
@@ -147,7 +147,8 @@ export function useEditorShortcuts() {
       const tools = TOOLS_BY_PACKAGE[store.activePackage]
       const index = Number(e.key) - 1
       if (Number.isInteger(index) && tools[index]) {
-        store.setActiveTool(tools[index].id)
+        const t = tools[index]
+        store.setActiveTool(t.children ? groupToolId(t) : t.id)
       }
     }
 

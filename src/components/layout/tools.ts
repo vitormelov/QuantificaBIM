@@ -4,6 +4,20 @@ export interface ToolEntry {
   id: string
   label: string
   icon: string
+  /** A group: the button opens a menu with these tools */
+  children?: ToolEntry[]
+}
+
+/** Last tool used inside each group (the group's number key goes back to it). */
+const lastInGroup = new Map<string, string>()
+
+export function groupToolId(group: ToolEntry): string {
+  const last = lastInGroup.get(group.id)
+  return last && group.children?.some((c) => c.id === last) ? last : (group.children?.[0]?.id ?? group.id)
+}
+
+export function rememberGroupTool(group: ToolEntry, toolId: string) {
+  lastInGroup.set(group.id, toolId)
 }
 
 /** Toolbar per package; the number key shortcut is the 1-based position. */
@@ -19,23 +33,58 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
   ],
   terreno: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
-    { id: 'site.rect', label: 'Terreno', icon: 'site' },
-    { id: 'site.draw', label: 'Irregular', icon: 'site-poly' },
-    { id: 'tapume.portao', label: 'Portão', icon: 'tapume-portao' },
-    { id: 'tapume.porta', label: 'Porta', icon: 'tapume-porta' },
-    { id: 'facility.refeitorio', label: 'Refeitório', icon: 'facility-refeitorio' },
-    { id: 'facility.banheiro', label: 'Banheiros', icon: 'facility-banheiro' },
-    { id: 'facility.escritorio', label: 'Escritório', icon: 'facility-escritorio' },
-    { id: 'facility.almoxarifado', label: 'Almoxarif.', icon: 'facility-almoxarifado' },
-    { id: 'facility.container', label: 'Container', icon: 'facility-container' },
-    { id: 'yard.baia', label: 'Baia agreg.', icon: 'yard-baia' },
-    { id: 'yard.central_concreto', label: 'C. concreto', icon: 'yard-central_concreto' },
-    { id: 'yard.central_forma', label: 'C. formas', icon: 'yard-central_forma' },
-    { id: 'yard.central_armacao', label: 'C. armação', icon: 'yard-central_armacao' },
-    { id: 'yard.estacionamento', label: 'Estacion.', icon: 'yard-estacionamento' },
-    { id: 'spot.carro', label: 'Vaga carro', icon: 'spot-carro' },
-    { id: 'spot.moto', label: 'Vaga moto', icon: 'spot-moto' },
-    { id: 'spot.bicicleta', label: 'Vaga bike', icon: 'spot-bicicleta' },
+    {
+      id: 'group.terreno',
+      label: 'Terreno',
+      icon: 'site',
+      children: [
+        { id: 'site.rect', label: 'Terreno retangular', icon: 'site' },
+        { id: 'site.draw', label: 'Terreno irregular', icon: 'site-poly' },
+      ],
+    },
+    {
+      id: 'group.tapume',
+      label: 'Tapume',
+      icon: 'tapume-portao',
+      children: [
+        { id: 'tapume.portao', label: 'Portão (4 m)', icon: 'tapume-portao' },
+        { id: 'tapume.porta', label: 'Porta de pedestres (1 m)', icon: 'tapume-porta' },
+      ],
+    },
+    {
+      id: 'group.barracoes',
+      label: 'Barracões',
+      icon: 'facility-escritorio',
+      children: [
+        { id: 'facility.refeitorio', label: 'Refeitório', icon: 'facility-refeitorio' },
+        { id: 'facility.banheiro', label: 'Banheiros', icon: 'facility-banheiro' },
+        { id: 'facility.escritorio', label: 'Escritório', icon: 'facility-escritorio' },
+        { id: 'facility.almoxarifado', label: 'Almoxarifado', icon: 'facility-almoxarifado' },
+        { id: 'facility.container', label: 'Container', icon: 'facility-container' },
+      ],
+    },
+    {
+      id: 'group.centrais',
+      label: 'Centrais',
+      icon: 'yard-central_concreto',
+      children: [
+        { id: 'yard.central_concreto', label: 'Central de concreto', icon: 'yard-central_concreto' },
+        { id: 'yard.central_forma', label: 'Central de formas', icon: 'yard-central_forma' },
+        { id: 'yard.central_armacao', label: 'Central de armação', icon: 'yard-central_armacao' },
+        { id: 'yard.baia', label: 'Baia de agregado (brita / areias)', icon: 'yard-baia' },
+      ],
+    },
+    {
+      id: 'group.estacionamento',
+      label: 'Estacion.',
+      icon: 'yard-estacionamento',
+      children: [
+        { id: 'yard.estacionamento', label: 'Área do estacionamento', icon: 'yard-estacionamento' },
+        { id: 'spot.carro', label: 'Vaga de carro', icon: 'spot-carro' },
+        { id: 'spot.moto', label: 'Vaga de moto', icon: 'spot-moto' },
+        { id: 'spot.bicicleta', label: 'Vaga de bicicleta', icon: 'spot-bicicleta' },
+      ],
+    },
     { id: 'road.draw', label: 'Arruamento', icon: 'road' },
     { id: 'locacao.rect', label: 'Locação', icon: 'locacao' },
     { id: 'measure', label: 'Medir', icon: 'measure' },

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useEditorStore, type FootingPreset } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
-import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
+import { rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 
 /** Tools that open a flyout to pick a variant before placing */
@@ -27,6 +27,32 @@ export function Toolbar() {
   return (
     <aside className="flex h-full w-[76px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-2">
       {tools.map((tool, i) => {
+        if (tool.children) {
+          const current = tool.children.find((c) => c.id === activeToolId)
+          return (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setFlyout((f) => (f?.toolId === tool.id ? null : { toolId: tool.id, top: r.top, left: r.right + 6 }))
+              }}
+              className={`group relative flex flex-col items-center gap-0.5 rounded-[var(--radius-md)] px-1 py-2 transition-all duration-[var(--transition)] ${
+                current
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] shadow-[var(--shadow-sm)]'
+                  : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+              }`}
+              title={`${tool.label} (${i + 1}) — ${tool.children.map((c) => c.label).join(', ')}`}
+              aria-haspopup="menu"
+            >
+              <span className="absolute right-1 top-1 text-[9px] font-medium tabular-nums opacity-50">{i + 1}</span>
+              <span className="absolute bottom-1 right-1 text-[8px] opacity-60">▸</span>
+              <ToolIcon name={(current ?? tool).icon} />
+              <span className="text-[11px] font-medium tracking-tight">{tool.label}</span>
+              {current && <span className="max-w-full truncate text-[9px] leading-tight opacity-80">{current.label}</span>}
+            </button>
+          )
+        }
         const active = activeToolId === tool.id
         const hasFlyout = FLYOUT_TOOLS.has(tool.id)
         return (
@@ -76,6 +102,27 @@ export function Toolbar() {
         </button>
       )}
 
+      {(() => {
+        const group = tools.find((t) => t.id === flyout?.toolId && t.children)
+        return (
+          group &&
+          flyout && (
+            <GroupFlyout
+              group={group}
+              top={flyout.top}
+              left={flyout.left}
+              activeToolId={activeToolId}
+              onClose={() => setFlyout(null)}
+              onPick={(id) => {
+                rememberGroupTool(group, id)
+                setActiveTool(id)
+                setFlyout(null)
+              }}
+            />
+          )
+        )
+      })()}
+
       {flyout?.toolId === 'footing.place' && (
         <FootingFlyout
           top={flyout.top}
@@ -88,6 +135,67 @@ export function Toolbar() {
         />
       )}
     </aside>
+  )
+}
+
+/** Menu of a tool group (Barracões, Centrais, Estacionamento…). */
+function GroupFlyout({
+  group,
+  top,
+  left,
+  activeToolId,
+  onClose,
+  onPick,
+}: {
+  group: ToolEntry
+  top: number
+  left: number
+  activeToolId: string
+  onClose: () => void
+  onPick: (id: string) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const t = setTimeout(() => window.addEventListener('mousedown', onDown))
+    window.addEventListener('keydown', onKey)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      style={{ top, left }}
+      className="fixed z-50 w-60 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-1.5 shadow-[var(--shadow-md)]"
+    >
+      <p className="px-2 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+        {group.label}
+      </p>
+      {group.children!.map((c) => {
+        const on = c.id === activeToolId
+        return (
+          <button
+            key={c.id}
+            type="button"
+            role="menuitem"
+            onClick={() => onPick(c.id)}
+            className={`flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-left text-sm transition hover:bg-[var(--color-bg)] ${
+              on ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : ''
+            }`}
+          >
+            <ToolIcon name={c.icon} className={on ? '' : 'text-[var(--color-text-muted)]'} />
+            <span className="min-w-0 flex-1 truncate">{c.label}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
