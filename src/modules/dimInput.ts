@@ -160,8 +160,7 @@ export function useDimInputKeys() {
         take()
         commit()
       } else if (e.key === 'Escape') {
-        // Leaves the typing only; a second Esc ends the drawing as usual.
-        take()
+        // Forget what was typed and let Esc go on to stop the whole action.
         reset()
       }
     }

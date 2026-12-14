@@ -21,7 +21,11 @@ export function useEditorShortcuts() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
-        return
+        // Esc still cancels: it leaves the field and goes on below. In a list (select),
+        // Delete has nothing to erase, so it deletes the selection as usual.
+        const deleteFromList = target.tagName === 'SELECT' && (e.key === 'Delete')
+        if (e.key !== 'Escape' && !deleteFromList) return
+        target.blur()
       }
 
       const store = useEditorStore.getState()
@@ -77,17 +81,17 @@ export function useEditorShortcuts() {
         }
         if (e.key === 'Escape') {
           cancelCopy()
+          store.setActiveTool('select')
+          store.selectOne(null)
           return
         }
       }
       if (e.key === 'Escape') {
-        // First Esc ends the current drawing; a second one leaves the tool.
-        if (store.draftVertices.length > 0 || store.measurePoints.length > 0) {
-          store.setDraftVertices([])
-          store.setMeasurePoints([])
-          store.setMeasureDistance(null)
-          return
-        }
+        // One Esc stops whatever is going on: the drawing, the tool and the selection.
+        if (useCopyTool.getState().phase !== null) cancelCopy()
+        store.setDraftVertices([])
+        store.setMeasurePoints([])
+        store.setMeasureDistance(null)
         store.setActiveTool('select')
         store.selectOne(null)
         return

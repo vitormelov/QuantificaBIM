@@ -8,6 +8,7 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { stickyProps } from '@/modules/sticky'
+import { registry } from '@/engine/registry'
 
 /*
  * Vagas de carro, moto e bicicleta: placed one by one (inside the estacionamento, or
@@ -151,15 +152,36 @@ function besideNeighbor(kind: SpotKind, turned: boolean, at: Vec2): Vec2 {
   return taken ? [cm(at[0]), cm(at[1])] : [cm(best.p[0]), cm(best.p[1])]
 }
 
+/** The estacionamento area under the point, if any. */
+function parkingAt(p: Vec2): ElementRecord | undefined {
+  return useEditorStore.getState().elements.find((e) => {
+    if (e.type !== 'yard' || e.props.kind !== 'estacionamento') return false
+    const v = registry.get('yard')?.geometry?.(e)?.vertices
+    if (!v || v.length < 3) return false
+    const xs = v.map((q) => q[0])
+    const zs = v.map((q) => q[1])
+    return p[0] >= Math.min(...xs) - 1e-6 && p[0] <= Math.max(...xs) + 1e-6 && p[1] >= Math.min(...zs) - 1e-6 && p[1] <= Math.max(...zs) + 1e-6
+  })
+}
+
 function placeSpot(kind: SpotKind, click: Vec2) {
   const store = useEditorStore.getState()
+  // Vagas only go on an estacionamento (and are deleted with it).
+  const area = parkingAt(click)
+  if (!area) {
+    store.notify('As vagas só podem ser colocadas dentro de uma área de estacionamento')
+    return
+  }
   const same = store.elements.filter((e) => e.type === 'parkingSpot' && e.props.kind === kind).length
   const remembered = stickyProps('parkingSpot')
-  const at = besideNeighbor(kind, remembered.rotation === '90', click)
+  let at = besideNeighbor(kind, remembered.rotation === '90', click)
+  // lined up beside a neighbour but out of the area: keep the click instead
+  if (parkingAt(at)?.id !== area.id) at = [cm(click[0]), cm(click[1])]
   store.addElement(
     parkingSpotModule.create({
       name: `${SPOT_KINDS[kind].label} ${same + 1}`,
       props: { rotation: remembered.rotation ?? '0', kind, position: at },
+      relations: { hostId: area.id },
       placement: { levelId: groundLevelId(), offset: 0 },
     }),
   )

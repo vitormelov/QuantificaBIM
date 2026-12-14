@@ -64,6 +64,13 @@ export function Toolbar() {
                 tryCreateCeilingFromSelection()
                 return
               }
+              // Apagar with something selected: deletes all of it right away.
+              if (tool.id === 'delete' && selectedIds.length > 0) {
+                const n = selectedIds.length
+                useEditorStore.getState().deleteSelected()
+                useEditorStore.getState().notify(n === 1 ? '1 elemento apagado' : `${n} elementos apagados`)
+                return
+              }
               if (hasFlyout) {
                 const r = e.currentTarget.getBoundingClientRect()
                 setFlyout((f) => (f?.toolId === tool.id ? null : { toolId: tool.id, top: r.top, left: r.right + 6 }))

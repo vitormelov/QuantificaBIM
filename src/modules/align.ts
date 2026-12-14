@@ -90,8 +90,12 @@ export function edgesOf(el: ElementRecord): Edge[] {
     case 'ceiling':
     case 'site':
       return polygonEdges((p.vertices as Vec2[]) ?? [], el.id)
-    default:
-      return []
+    default: {
+      // Anything else with an outline (canteiro, estacionamento, vagas, escavação…):
+      // its corners and sides snap too.
+      const v = registry.get(el.type)?.geometry?.(el)?.vertices
+      return v && v.length >= 3 ? polygonEdges(v, el.id) : []
+    }
   }
 }
 

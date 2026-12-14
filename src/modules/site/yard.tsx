@@ -412,7 +412,8 @@ export const yardModule: ElementModule = {
         }
         store.setDraftVertices([])
         const b = event.snapped
-        const cm = (n: number) => Math.round(n * 100) / 100
+        // only clears float noise (4.7199999 → 4.72): the snapped corners must stay exact
+        const cm = (n: number) => Math.round(n * 1e6) / 1e6
         const w = cm(Math.abs(b[0] - first[0]))
         const d = cm(Math.abs(b[1] - first[1]))
         if (w < 1 || d < 1) {

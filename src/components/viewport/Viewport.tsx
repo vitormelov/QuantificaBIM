@@ -1129,7 +1129,7 @@ function ViewportHints() {
       case 'spot.carro':
       case 'spot.moto':
       case 'spot.bicicleta':
-        return 'Clique onde fica cada vaga (quantas quiser) · gire 90° no painel ou com a tecla de girar · Esc termina'
+        return 'Clique dentro da área de estacionamento onde fica cada vaga (quantas quiser) · gire 90° no painel ou com a tecla de girar · Esc termina'
       case 'tapume.portao':
         return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
       case 'tapume.porta':
