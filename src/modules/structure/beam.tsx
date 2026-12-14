@@ -207,6 +207,10 @@ export const beamModule: ElementModule = {
       label: 'Viga',
       icon: 'beam',
       elementType: 'beam',
+      preview: (at, draft) => {
+        const start = draft[draft.length - 1]
+        return start ? beamModule.create({ props: { ...stickyProps('beam'), start, end: at } }) : null
+      },
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {
           useEditorStore.getState().addElement(

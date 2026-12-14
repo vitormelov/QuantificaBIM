@@ -286,6 +286,10 @@ export const wallModule: ElementModule = {
       label: 'Parede',
       icon: 'wall',
       elementType: 'wall',
+      preview: (at, draft) => {
+        const start = draft[draft.length - 1]
+        return start ? wallModule.create({ props: { ...stickyProps('wall'), start, end: at } }) : null
+      },
       /** Chained drawing: each click ends one wall and starts the next. Esc finishes. */
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {

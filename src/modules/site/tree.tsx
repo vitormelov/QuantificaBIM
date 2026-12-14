@@ -151,6 +151,7 @@ export const treeModule: ElementModule = {
       label: 'Árvore',
       icon: 'tree',
       elementType: 'tree',
+      preview: (at) => treeModule.create({ props: { ...stickyProps('tree'), position: at } }),
       onPointerDown: (event) => {
         if (!acceptDrawClick(event.snapped, 250)) return
         useEditorStore.getState().addElement(

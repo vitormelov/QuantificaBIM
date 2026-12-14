@@ -194,6 +194,10 @@ export const tapumeModule: ElementModule = {
       label: 'Tapume',
       icon: 'tapume',
       elementType: 'tapume',
+      preview: (at, draft) => {
+        const start = draft[draft.length - 1]
+        return start ? tapumeModule.create({ props: { ...stickyProps('tapume'), start, end: at } }) : null
+      },
       onPointerDown: (event) => chainClick(event, (start, end) => useEditorStore.getState().addElement(addTapume(start, end))),
     },
     {

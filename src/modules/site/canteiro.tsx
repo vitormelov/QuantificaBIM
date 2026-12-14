@@ -167,6 +167,10 @@ const facilityTool = (kind: FacilityKind | 'container') => ({
   label: kind === 'container' ? 'Container' : FACILITY_KINDS[kind].label,
   icon: `facility-${kind}`,
   elementType: 'facility',
+  preview: (at: Vec2) =>
+    facilityModule.create({
+      props: kind === 'container' ? { kind: 'escritorio', construction: 'container20', position: at } : { kind, construction: 'madeira', position: at },
+    }),
   onPointerDown: (event: { snapped: Vec2 }) => {
     if (!acceptDrawClick(event.snapped, 250)) return
     if (kind === 'container') placeFacility('escritorio', 'container20', event.snapped)
@@ -352,6 +356,10 @@ export const roadModule: ElementModule = {
       label: 'Arruamento',
       icon: 'road',
       elementType: 'road',
+      preview: (at, draft) => {
+        const start = draft[draft.length - 1]
+        return start ? roadModule.create({ props: { ...stickyProps('road'), start, end: at } }) : null
+      },
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {
           useEditorStore.getState().addElement(

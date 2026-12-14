@@ -489,6 +489,7 @@ export const footingModule: ElementModule = {
       label: 'Sapata',
       icon: 'footing',
       elementType: 'footing',
+      preview: (at) => footingModule.create({ props: { ...presetProps(useEditorStore.getState().footingPreset), position: at } }),
       onPointerDown: (event) => {
         if (!acceptDrawClick(event.snapped, 150)) return
         const store = useEditorStore.getState()

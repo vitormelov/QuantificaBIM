@@ -54,6 +54,17 @@ function nearestTapume(p: Vec2) {
   return best
 }
 
+function openingDraft(kind: OpeningKind, p: Vec2, name = '') {
+  const hit = nearestTapume(p)
+  if (!hit) return null
+  return tapumeOpeningModule.create({
+    name,
+    props: { kind, side: 0, at: Number(hit.along.toFixed(2)), width: OPENING_KINDS[kind].width, material: getTapumeProps(hit.tapume).material },
+    relations: { hostId: hit.tapume.id },
+    placement: { ...hit.tapume.placement },
+  })
+}
+
 function placeOpening(kind: OpeningKind, p: Vec2) {
   const store = useEditorStore.getState()
   const hit = nearestTapume(p)
@@ -79,6 +90,7 @@ const openingTool = (kind: OpeningKind) => ({
   label: OPENING_KINDS[kind].label,
   icon: `tapume-${kind}`,
   elementType: 'tapumeOpening',
+  preview: (at: Vec2) => openingDraft(kind, at),
   onPointerDown: (event: { snapped: Vec2 }) => {
     if (!acceptDrawClick(event.snapped, 250)) return
     placeOpening(kind, event.snapped)

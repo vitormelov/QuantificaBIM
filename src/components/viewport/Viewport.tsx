@@ -32,6 +32,7 @@ import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
 import type { ElementRecord, Vec2, Vec3 } from '@/types'
 import { useSiteLabels } from '@/modules/site/SiteLabel'
+import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -501,6 +502,7 @@ function SceneContent() {
       <EditorCameraControls />
       <CameraRig />
       <DraftPreview />
+      <PlacementGhost />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, activeY, 0]} onClick={onGroundClick}>
         <planeGeometry args={[400, 400]} />

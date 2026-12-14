@@ -243,6 +243,7 @@ const yardTool = (kind: YardKind, label: string) => ({
   label,
   icon: `yard-${kind}`,
   elementType: 'yard',
+  preview: (at: Vec2) => yardModule.create({ props: { ...stickyProps('yard'), kind, position: at }, placement: { levelId: groundLevelId(), offset: 0 } }),
   onPointerDown: (event: { snapped: Vec2 }) => {
     if (!acceptDrawClick(event.snapped, 250)) return
     placeYard(kind, event.snapped)

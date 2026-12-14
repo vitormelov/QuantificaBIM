@@ -211,14 +211,12 @@ function parkingAt(p: Vec2): ElementRecord | undefined {
   })
 }
 
-function placeSpot(kind: SpotKind, click: Vec2) {
+/** The vaga a click at `click` would create (beside a neighbour, pushed inside), or why not. */
+function spotDraft(kind: SpotKind, click: Vec2): { el: ReturnType<typeof parkingSpotModule.create> } | { error: string } {
   const store = useEditorStore.getState()
   // Vagas only go on an estacionamento (and are deleted with it).
   const area = parkingAt(click)
-  if (!area) {
-    store.notify('As vagas só podem ser colocadas dentro de uma área de estacionamento')
-    return
-  }
+  if (!area) return { error: 'As vagas só podem ser colocadas dentro de uma área de estacionamento' }
   const same = store.elements.filter((e) => e.type === 'parkingSpot' && e.props.kind === kind).length
   const remembered = stickyProps('parkingSpot')
   const rotation = remembered.rotation ?? '0'
@@ -236,11 +234,15 @@ function placeSpot(kind: SpotKind, click: Vec2) {
     at = fitSpot({ ...draft(o), id: '__new__' } as ElementRecord, store.elements)
     if (at) break
   }
-  if (!at) {
-    store.notify('Não cabe aqui: a vaga ficaria por cima de outra ou para fora do estacionamento')
-    return
-  }
-  store.addElement(draft(at))
+  if (!at) return { error: 'Não cabe aqui: a vaga ficaria por cima de outra ou para fora do estacionamento' }
+  return { el: draft(at) }
+}
+
+function placeSpot(kind: SpotKind, click: Vec2) {
+  const store = useEditorStore.getState()
+  const r = spotDraft(kind, click)
+  if ('error' in r) store.notify(r.error)
+  else store.addElement(r.el)
 }
 
 const spotTool = (kind: SpotKind, label: string) => ({
@@ -248,6 +250,10 @@ const spotTool = (kind: SpotKind, label: string) => ({
   label,
   icon: `spot-${kind}`,
   elementType: 'parkingSpot',
+  preview: (at: Vec2) => {
+    const r = spotDraft(kind, at)
+    return 'el' in r ? r.el : null
+  },
   onPointerDown: (event: { snapped: Vec2 }) => {
     if (!acceptDrawClick(event.snapped, 250)) return
     placeSpot(kind, event.snapped)

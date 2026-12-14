@@ -390,6 +390,8 @@ export const columnModule: ElementModule = {
       label: 'Pilar',
       icon: 'column',
       elementType: 'column',
+      preview: (at) =>
+        columnModule.create({ props: { position: at, height: activeLevelHeight(), topMode: 'pavimento', topOffset: 0 } }),
       onPointerDown: (event) => {
         if (!acceptDrawClick(event.snapped, 150)) return
         const store = useEditorStore.getState()

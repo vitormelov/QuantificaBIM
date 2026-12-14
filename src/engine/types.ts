@@ -95,6 +95,11 @@ export interface ToolDefinition {
   onPointerDown?: (event: ToolPointerEvent, session: ToolSession) => void
   onPointerMove?: (event: ToolPointerEvent, session: ToolSession) => void
   onKeyDown?: (event: KeyboardEvent, session: ToolSession) => void
+  /**
+   * What a click would create at `at` (the drawing's points so far in `draft`): shown
+   * translucent under the cursor before the click. Null = nothing to show there.
+   */
+  preview?: (at: Vec2, draft: Vec2[]) => Omit<ElementRecord, 'id' | 'meta'> | null
 }
 
 export interface ElementRenderProps {
