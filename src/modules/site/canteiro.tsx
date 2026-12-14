@@ -279,17 +279,22 @@ function RoadMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const r = getRoadProps(element)
   if (r.length < 0.01) return null
   const c = wallCenter(r.start, r.end)
+  const material = <meshStandardMaterial key={materialKey(ghost)} color={r.color} roughness={1} {...ghostMaterial(ghost)} />
   return (
-    <mesh
-      position={[c[0], baseY + 0.025, c[2]]}
-      rotation={[0, wallYaw(r.start, r.end), 0]}
-      onClick={elementClick(element.id, onSelect, ghost)}
-      userData={{ elementId: element.id }}
-    >
-      <boxGeometry args={[r.width, 0.05, r.length]} />
-      <meshStandardMaterial key={materialKey(ghost)} color={r.color} roughness={1} {...ghostMaterial(ghost)} />
-      {selected && <SelectionEdges />}
-    </mesh>
+    <group onClick={elementClick(element.id, onSelect, ghost)} userData={{ elementId: element.id }}>
+      <mesh position={[c[0], baseY + 0.025, c[2]]} rotation={[0, wallYaw(r.start, r.end), 0]}>
+        <boxGeometry args={[r.width, 0.05, r.length]} />
+        {material}
+        {selected && <SelectionEdges />}
+      </mesh>
+      {/* Rounded joints, so stretches drawn in sequence read as one continuous road */}
+      {[r.start, r.end].map((q, i) => (
+        <mesh key={i} position={[q[0], baseY + 0.0249, q[1]]}>
+          <cylinderGeometry args={[r.width / 2, r.width / 2, 0.0498, 32]} />
+          {material}
+        </mesh>
+      ))}
+    </group>
   )
 }
 

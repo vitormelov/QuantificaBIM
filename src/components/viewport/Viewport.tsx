@@ -636,18 +636,25 @@ function EndpointGrips() {
   useEditorStore((s) => s.activePackage)
   const label = useGripDrag((s) => s.label)
   const el = selectedIds.length === 1 ? elements.find((e) => e.id === selectedIds[0]) : undefined
-  if (!el || activeToolId !== 'select' || (el.type !== 'wall' && el.type !== 'beam')) return null
+  if (!el || activeToolId !== 'select' || (el.type !== 'wall' && el.type !== 'beam' && el.type !== 'road')) return null
   if (!Array.isArray(el.props.start) || !Array.isArray(el.props.end)) return null
   if (!isEditable(el, useEditorStore.getState())) return null
   const level = levels.find((l) => l.id === el.placement.levelId)
   const base = (level?.elevation ?? 0) + (el.placement.offset ?? 0)
   // On top of the piece, so the grip is what the pointer hits first (in plan and in 3D):
   // beams hang from the top of the story, walls rise from the floor.
-  const y = el.type === 'beam' ? base + (level?.height ?? 3) : base + Number(el.props.height ?? 2.8)
+  const y =
+    el.type === 'beam'
+      ? base + (level?.height ?? 3)
+      : el.type === 'road'
+        ? base + 0.06
+        : base + Number(el.props.height ?? 2.8)
   return (
     <>
       <Grip el={el} which="start" y={y} />
       <Grip el={el} which="end" y={y} />
+      {el.type === 'road' && <ContinueRoad el={el} which="start" y={y} />}
+      {el.type === 'road' && <ContinueRoad el={el} which="end" y={y} />}
       {label && (
         <Html position={label.at} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div className="-translate-y-5 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
@@ -691,8 +698,23 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
     const store = useEditorStore.getState()
     const before = structuredClone(store.elements)
     const other = el.props[which === 'start' ? 'end' : 'start'] as Vec2
-    // Snap to everything else (not to the piece being stretched).
-    const candidates = sceneSnapCandidates({ ...store, elements: before.filter((x) => x.id !== el.id), draftVertices: [] })
+    // Arruamento works as a polyline: the ends of other stretches at this point move along.
+    const linked: { id: string; key: 'start' | 'end' }[] =
+      el.type === 'road'
+        ? before.flatMap((x) =>
+            x.type !== 'road' || x.id === el.id || x.placement.levelId !== el.placement.levelId
+              ? []
+              : (['start', 'end'] as const)
+                  .filter((k) => {
+                    const q = x.props[k] as Vec2
+                    return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.02
+                  })
+                  .map((key) => ({ id: x.id, key })),
+          )
+        : []
+    const skip = new Set([el.id, ...linked.map((l) => l.id)])
+    // Snap to everything else (not to the pieces being stretched).
+    const candidates = sceneSnapCandidates({ ...store, elements: before.filter((x) => !skip.has(x.id)), draftVertices: [] })
     let moved = false
     three.gl.domElement.style.cursor = 'grabbing'
     const onMove = (ev: PointerEvent) => {
@@ -713,8 +735,16 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
       if (len < 0.05) return
       moved = true
       s.setSnapCursor(snap.point, snap.kind)
+      const to: Vec2 = [snap.point[0], snap.point[1]]
       s.setElements(
-        before.map((x) => (x.id === el.id ? { ...x, props: { ...x.props, [which]: [snap.point[0], snap.point[1]] } } : x)),
+        before.map((x) => {
+          if (x.id === el.id) return { ...x, props: { ...x.props, [which]: to } }
+          const keys = linked.filter((l) => l.id === x.id)
+          if (!keys.length) return x
+          const props = { ...x.props }
+          for (const k of keys) props[k.key] = to
+          return { ...x, props }
+        }),
         false,
       )
       useGripDrag.setState({
@@ -775,6 +805,31 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
         <meshBasicMaterial visible={false} />
       </mesh>
     </group>
+  )
+}
+
+/** "+" next to an end of the selected arruamento: goes on drawing from that point. */
+function ContinueRoad({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: number }) {
+  const p = el.props[which] as Vec2
+  return (
+    <Html position={[p[0], y, p[1]]} zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
+      <button
+        type="button"
+        title="Continuar o arruamento a partir desta ponta"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          const store = useEditorStore.getState()
+          store.setActiveTool('road.draw')
+          store.setDraftVertices([p])
+          store.notify('Continue clicando (ou Tab para digitar o comprimento) · Esc termina')
+        }}
+        style={{ pointerEvents: 'auto', transform: 'translate(10px, -26px)' }}
+        className="flex h-5 w-5 items-center justify-center rounded-full border border-[var(--color-accent)] bg-white text-[13px] font-bold leading-none text-[var(--color-accent)] shadow hover:bg-[var(--color-accent)] hover:text-white"
+      >
+        +
+      </button>
+    </Html>
   )
 }
 
