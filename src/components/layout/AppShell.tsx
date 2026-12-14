@@ -5,6 +5,7 @@ import { SidePanel } from '@/components/layout/SidePanel'
 import { Viewport } from '@/components/viewport/Viewport'
 import { useEditorStore } from '@/store/editorStore'
 import { useEditorShortcuts } from '@/hooks/useEditorShortcuts'
+import { useDimInputKeys } from '@/modules/dimInput'
 import { TextField } from '@/components/ui/fields'
 import { formatCurrency } from '@/utils/format'
 import { BudgetView } from '@/components/budget/BudgetView'
@@ -75,6 +76,7 @@ function PackageTabs() {
 }
 
 export function AppShell() {
+  useDimInputKeys()
   useEditorShortcuts()
   const project = useEditorStore((s) => s.project)
   const updateMeta = useEditorStore((s) => s.updateMeta)

@@ -1019,15 +1019,15 @@ function ViewportHints() {
       case 'room.draw':
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do cômodo'
-          : 'Clique no canto oposto — cria piso + 4 paredes · Esc cancela'
+          : 'Clique no canto oposto — cria piso + 4 paredes · Tab digita largura e profundidade · Esc cancela'
       case 'floor.draw':
         return draftVertices.length === 0
           ? 'Clique nos pontos para desenhar o piso. Feche no primeiro ponto.'
-          : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+          : `${draftVertices.length} vértices — clique no início para fechar · Tab digita o comprimento · Esc cancela`
       case 'wall.draw':
         return draftVertices.length === 0
           ? 'Clique no ponto inicial da parede'
-          : 'Clique para continuar a parede · no ponto inicial fecha · Esc termina'
+          : 'Clique para continuar a parede · Tab digita o comprimento · no ponto inicial fecha · Esc termina'
       case 'door.place':
         return 'Clique sobre uma parede para inserir a porta'
       case 'window.place':
@@ -1045,19 +1045,19 @@ function ViewportHints() {
       case 'beam.draw':
         return draftVertices.length === 0
           ? 'Clique no início da viga'
-          : 'Clique para continuar a viga · no ponto inicial fecha · Esc termina'
+          : 'Clique para continuar a viga · Tab digita o comprimento · no ponto inicial fecha · Esc termina'
       case 'slab.draw':
         return draftVertices.length === 0
           ? 'Clique nos cantos da laje. Feche no primeiro ponto.'
-          : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+          : `${draftVertices.length} vértices — clique no início para fechar · Tab digita o comprimento · Esc cancela`
       case 'site.rect':
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do terreno'
-          : 'Clique no canto oposto do terreno · Esc cancela'
+          : 'Clique no canto oposto do terreno · Tab digita largura e profundidade · Esc cancela'
       case 'site.draw':
         return draftVertices.length === 0
           ? 'Clique nos cantos do terreno. Feche no primeiro ponto.'
-          : `${draftVertices.length} vértices — clique no início para fechar · Esc cancela`
+          : `${draftVertices.length} vértices — clique no início para fechar · Tab digita o comprimento · Esc cancela`
       case 'align':
         return alignHint
       case 'underlay.calibrate':

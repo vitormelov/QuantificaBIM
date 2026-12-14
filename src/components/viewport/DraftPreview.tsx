@@ -4,18 +4,51 @@ import { useEditorStore } from '@/store/editorStore'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
 import { formatNumber } from '@/utils/format'
 import type { Vec2 } from '@/types'
+import { DIM_FIELDS, dimKind, typedPoint, useDimInput } from '@/modules/dimInput'
 
 const noRaycast = () => null
 const ACCENT = '#2563eb'
 const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw'])
 const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'wall.draw', 'beam.draw'])
 
-function DimLabel({ at, text }: { at: [number, number, number]; text: string }) {
+function DimLabel({
+  at,
+  text,
+  editing,
+  typed,
+  field,
+  hint,
+}: {
+  at: [number, number, number]
+  text: string
+  /** This dimension is the one being typed */
+  editing?: boolean
+  /** What was typed in it (kept when another field is being typed) */
+  typed?: string
+  field?: string
+  /** Shows the "Tab" key hint */
+  hint?: boolean
+}) {
   return (
     <Html position={at} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
-      <div className="whitespace-nowrap rounded-md bg-[var(--color-text)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white shadow">
-        {text}
-      </div>
+      {editing ? (
+        <div className="flex items-center gap-1 whitespace-nowrap rounded-md border-2 border-[var(--color-accent)] bg-white px-1.5 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--color-text)] shadow-md">
+          <span className="text-[10px] font-medium text-[var(--color-text-muted)]">{field}</span>
+          <span>{typed || <span className="text-[var(--color-text-muted)]">{text.replace(' m', '')}</span>}</span>
+          <span className="inline-block h-3 w-px animate-pulse bg-[var(--color-accent)]" />
+          <span>m</span>
+          <span className="ml-1 rounded bg-[var(--color-bg)] px-1 text-[9px] font-medium text-[var(--color-text-muted)]">Enter</span>
+        </div>
+      ) : (
+        <div
+          className={`flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white shadow ${
+            typed ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-text)]'
+          }`}
+        >
+          {text}
+          {hint && <span className="rounded bg-white/20 px-1 text-[9px]">Tab</span>}
+        </div>
+      )}
     </Html>
   )
 }
@@ -27,8 +60,24 @@ function mid(a: Vec2, b: Vec2, y: number): [number, number, number] {
 export function DraftPreview() {
   const draftVertices = useEditorStore((s) => s.draftVertices)
   const measurePoints = useEditorStore((s) => s.measurePoints)
-  const snapCursor = useEditorStore((s) => s.snapCursor)
+  const mouseCursor = useEditorStore((s) => s.snapCursor)
   const activeToolId = useEditorStore((s) => s.activeToolId)
+  const dimField = useDimInput((s) => s.field)
+  const dimTexts = useDimInput((s) => s.texts)
+  // Typed dimensions move the drawing's next point to the exact value.
+  const kind = dimKind(activeToolId, draftVertices.length)
+  const dimFrom = kind === 'rect' ? draftVertices[0] : draftVertices[draftVertices.length - 1]
+  const typed = kind && dimFrom ? typedPoint(kind, dimFrom, mouseCursor, dimTexts) : null
+  const snapCursor = typed ?? mouseCursor
+  const labelProps = (i: number) =>
+    kind
+      ? {
+          editing: dimField === i,
+          typed: dimTexts[i],
+          field: DIM_FIELDS[kind][i],
+          hint: dimField === null && i === 0,
+        }
+      : {}
   const levels = useEditorStore((s) => s.levels)
   const activeLevelId = useEditorStore((s) => s.activeLevelId)
   const baseY =
@@ -100,10 +149,12 @@ export function DraftPreview() {
           <DimLabel
             at={mid(roomRect[0], roomRect[1], 0.1)}
             text={`${formatNumber(distance2(roomRect[0], roomRect[1]))} m`}
+            {...labelProps(0)}
           />
           <DimLabel
             at={mid(roomRect[1], roomRect[2], 0.1)}
             text={`${formatNumber(distance2(roomRect[1], roomRect[2]))} m`}
+            {...labelProps(1)}
           />
         </>
       )}
@@ -153,6 +204,7 @@ export function DraftPreview() {
             <DimLabel
               at={mid(rubberFrom, snapCursor, 0.15)}
               text={`${formatNumber(distance2(rubberFrom, snapCursor))} m`}
+              {...(activeToolId === 'measure' ? {} : labelProps(0))}
             />
           )}
         </>
