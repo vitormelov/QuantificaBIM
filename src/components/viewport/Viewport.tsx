@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useCallback, useEffect, useMemo } from 'react'
-import { Canvas, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
+import { Canvas, events as createPointerEvents, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
 import { snapToScene, snapWorldToGrid } from '@/engine/snap'
@@ -9,6 +9,7 @@ import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 import { planVisibility, viewRangeOf, visibilityNow } from '@/modules/viewRange'
 import { ViewRangeButton } from '@/components/viewport/ViewRangePanel'
+import { outsideSectionBox, resetSectionBox, SectionBox, toggleSectionBox, useSectionBox } from '@/components/viewport/SectionBox'
 import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
@@ -493,6 +494,7 @@ function SceneContent() {
       <MarqueeSelect />
       <AxisGuide />
       <UnderlayLayer />
+      <SectionBox />
     </>
   )
 }
@@ -604,6 +606,12 @@ function AxisGuide() {
     />
   )
 }
+
+/** Pointer events that ignore the parts of elements cut away by the caixa de corte. */
+const canvasEvents: typeof createPointerEvents = (store) => ({
+  ...createPointerEvents(store),
+  filter: (items) => items.filter((hit) => !(elementIdOf(hit.object) && outsideSectionBox(hit.point))),
+})
 
 const noop = () => {}
 
@@ -742,6 +750,7 @@ export function Viewport() {
         camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
         gl={{ antialias: true, alpha: false }}
         dpr={[1, 1.75]}
+        events={canvasEvents}
       >
         <SceneContent />
       </Canvas>
@@ -757,6 +766,7 @@ function ViewControls() {
   const toggleHiddenType = useEditorStore((s) => s.toggleHiddenType)
   const ceilingsHidden = hiddenTypes.includes('ceiling')
   const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const sectionOn = useSectionBox((s) => s.enabled)
   const on = 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
 
   const btn =
@@ -779,6 +789,23 @@ function ViewControls() {
         Enquadrar
       </button>
       {plan && <ViewRangeButton className={btn} />}
+      {!plan && (
+        <>
+          <button
+            type="button"
+            className={`${btn} ${sectionOn ? on : ''}`}
+            onClick={toggleSectionBox}
+            title="Caixa de corte (como no Revit): arraste as setas azuis para cortar o modelo · BX: em volta da seleção"
+          >
+            Caixa de corte
+          </button>
+          {sectionOn && (
+            <button type="button" className={btn} onClick={resetSectionBox} title="Voltar a caixa para envolver tudo">
+              ↺
+            </button>
+          )}
+        </>
+      )}
       <div className="mx-0.5 h-4 w-px bg-[var(--color-border)]" />
       <button
         type="button"

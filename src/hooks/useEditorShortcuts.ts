@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
+import { sectionBoxAroundSelection } from '@/components/viewport/SectionBox'
 import { rotateSelection90 } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, startMove, useCopyTool } from '@/modules/copy'
 
 let lastA = 0
 let lastC = 0
 let lastM = 0
+let lastB = 0
 
 export function useEditorShortcuts() {
   useEffect(() => {
@@ -106,6 +108,16 @@ export function useEditorShortcuts() {
       if (e.key.toLowerCase() === 'o' && performance.now() - lastC < 600) {
         lastC = 0
         startCopy('copy')
+        return
+      }
+      // BX (like Revit): caixa de corte em volta da seleção
+      if (e.key.toLowerCase() === 'b') {
+        lastB = performance.now()
+        return
+      }
+      if (e.key.toLowerCase() === 'x' && performance.now() - lastB < 600) {
+        lastB = 0
+        sectionBoxAroundSelection()
         return
       }
       // MV (like Revit): Mover
