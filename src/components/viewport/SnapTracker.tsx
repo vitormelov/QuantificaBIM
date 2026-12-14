@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { snapToScene } from '@/engine/snap'
 import { screenProjector } from '@/components/viewport/screen'
 import { useEditorStore } from '@/store/editorStore'
+import { registry } from '@/engine/registry'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 
@@ -36,7 +37,8 @@ export function SnapTracker() {
 
   useFrame(() => {
     const store = useEditorStore.getState()
-    if (!SNAP_TOOLS.has(store.activeToolId)) {
+    // Listed tools plus any tool that creates an element (canteiro, escavação…)
+    if (!SNAP_TOOLS.has(store.activeToolId) && !registry.getTool(store.activeToolId)?.elementType) {
       if (store.snapCursor !== null) store.setSnapCursor(null)
       if (useAxisLock.getState().lock) useAxisLock.getState().set(null)
       lastKey.current = ''

@@ -50,6 +50,10 @@ const DRAW_TOOLS = new Set([
   'underlay.calibrate',
   'underlay.move',
 ])
+/** Drawing tools: the listed ones plus any tool that creates an element (canteiro, escavação…). */
+function isDrawTool(id: string) {
+  return DRAW_TOOLS.has(id) || !!registry.getTool(id)?.elementType
+}
 /** Tools that act on the clicked element */
 const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete', 'align'])
 
@@ -411,7 +415,7 @@ function SceneContent() {
     if (preferredPick && performance.now() - preferredPick.at < 1500) id = preferredPick.id
     if (!claimDispatch()) return
 
-    if ((DRAW_TOOLS.has(toolId) || ELEMENT_TOOLS.has(toolId)) && worldPoint) {
+    if ((isDrawTool(toolId) || ELEMENT_TOOLS.has(toolId)) && worldPoint) {
       runTool(worldPoint, mouse ?? new MouseEvent('click'), getThree(), id)
       return
     }
@@ -896,7 +900,7 @@ function PreviewElements({ list }: { list: ElementRecord[] }) {
 
 export function Viewport() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
-  const crosshair = DRAW_TOOLS.has(activeToolId) || ELEMENT_TOOLS.has(activeToolId)
+  const crosshair = isDrawTool(activeToolId) || ELEMENT_TOOLS.has(activeToolId)
 
   return (
     <div
