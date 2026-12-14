@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { useCallback, useEffect, useMemo } from 'react'
-import { Canvas, events as createPointerEvents, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, events as createPointerEvents, useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
 import { snapToScene, snapWorldToGrid } from '@/engine/snap'
@@ -168,6 +168,8 @@ function pickElement(e: ThreeEvent<PointerEvent | MouseEvent>, store: ReturnType
 }
 /** Set when a press lands on an element (then dragging moves it instead of box-selecting). */
 let pressedElement = false
+/** A wall/beam end grip is being dragged (the selection window must not start). */
+let gripDragging = false
 
 /**
  * Seleção por janela (like Revit): press on empty space and drag. Left→right (solid frame)
@@ -187,7 +189,7 @@ function MarqueeSelect() {
       let active = false
       const onMove = (ev: PointerEvent) => {
         if (!active) {
-          if (pressedElement) return cleanup()
+          if (pressedElement || gripDragging) return cleanup()
           if (Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) < 6) return
           active = true
         }
@@ -495,6 +497,7 @@ function SceneContent() {
       <AxisGuide />
       <UnderlayLayer />
       <SectionBox />
+      <EndpointGrips />
     </>
   )
 }
@@ -612,6 +615,164 @@ const canvasEvents: typeof createPointerEvents = (store) => ({
   ...createPointerEvents(store),
   filter: (items) => items.filter((hit) => !(elementIdOf(hit.object) && outsideSectionBox(hit.point))),
 })
+
+/*
+ * Alças nas pontas (like Revit's grips): with one wall or beam selected, a blue dot at each
+ * end; drag it to stretch or shorten the piece. Snaps like drawing does, locks level/plumb
+ * with the other end and shows the new length.
+ */
+const useGripDrag = create<{ label: { at: Vec3; text: string } | null }>(() => ({ label: null }))
+
+function EndpointGrips() {
+  const selectedIds = useEditorStore((s) => s.selectedIds)
+  const elements = useEditorStore((s) => s.elements)
+  const levels = useEditorStore((s) => s.levels)
+  const activeToolId = useEditorStore((s) => s.activeToolId)
+  useEditorStore((s) => s.viewMode)
+  useEditorStore((s) => s.activePackage)
+  const label = useGripDrag((s) => s.label)
+  const el = selectedIds.length === 1 ? elements.find((e) => e.id === selectedIds[0]) : undefined
+  if (!el || activeToolId !== 'select' || (el.type !== 'wall' && el.type !== 'beam')) return null
+  if (!Array.isArray(el.props.start) || !Array.isArray(el.props.end)) return null
+  if (!isEditable(el, useEditorStore.getState())) return null
+  const level = levels.find((l) => l.id === el.placement.levelId)
+  const base = (level?.elevation ?? 0) + (el.placement.offset ?? 0)
+  // On top of the piece, so the grip is what the pointer hits first (in plan and in 3D):
+  // beams hang from the top of the story, walls rise from the floor.
+  const y = el.type === 'beam' ? base + (level?.height ?? 3) : base + Number(el.props.height ?? 2.8)
+  return (
+    <>
+      <Grip el={el} which="start" y={y} />
+      <Grip el={el} which="end" y={y} />
+      {label && (
+        <Html position={label.at} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="-translate-y-5 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
+            {label.text}
+          </div>
+        </Html>
+      )}
+    </>
+  )
+}
+
+const gripPos = new THREE.Vector3()
+
+function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: number }) {
+  const group = useRef<THREE.Group>(null)
+  const [hover, setHover] = useState(false)
+  const getThree = useThree((s) => s.get)
+  const p = el.props[which] as Vec2
+
+  // Same size on screen at any zoom.
+  useFrame(({ camera, size }) => {
+    const g = group.current
+    if (!g) return
+    const ortho = camera as THREE.OrthographicCamera
+    let mpp: number
+    if (ortho.isOrthographicCamera) mpp = (ortho.top - ortho.bottom) / ortho.zoom / size.height
+    else {
+      g.getWorldPosition(gripPos)
+      const fov = (camera as THREE.PerspectiveCamera).fov
+      mpp = (2 * gripPos.distanceTo(camera.position) * Math.tan(THREE.MathUtils.degToRad(fov) / 2)) / size.height
+    }
+    g.scale.setScalar(mpp)
+  })
+
+  const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (e.nativeEvent.button !== 0) return
+    e.stopPropagation()
+    // A press on a grip is not the start of a selection window.
+    gripDragging = true
+    const three = getThree()
+    const store = useEditorStore.getState()
+    const before = structuredClone(store.elements)
+    const other = el.props[which === 'start' ? 'end' : 'start'] as Vec2
+    // Snap to everything else (not to the piece being stretched).
+    const candidates = sceneSnapCandidates({ ...store, elements: before.filter((x) => x.id !== el.id), draftVertices: [] })
+    let moved = false
+    three.gl.domElement.style.cursor = 'grabbing'
+    const onMove = (ev: PointerEvent) => {
+      const hit = rayToPlane(three, ev, y)
+      if (!hit) return
+      const s = useEditorStore.getState()
+      const rect = three.gl.domElement.getBoundingClientRect()
+      const project = screenProjector(three.camera, rect)
+      const target: Vec3 = [hit[0], y, hit[1]]
+      const cursor = project(target) ?? [ev.clientX - rect.left, ev.clientY - rect.top]
+      const snap = lockToAxis(
+        snapToScene(target, s.cameraDistance, candidates, { cursor, project }, underlaySnapper(s)),
+        other,
+        y,
+        project,
+      )
+      const len = Math.hypot(snap.point[0] - other[0], snap.point[1] - other[1])
+      if (len < 0.05) return
+      moved = true
+      s.setSnapCursor(snap.point, snap.kind)
+      s.setElements(
+        before.map((x) => (x.id === el.id ? { ...x, props: { ...x.props, [which]: [snap.point[0], snap.point[1]] } } : x)),
+        false,
+      )
+      useGripDrag.setState({
+        label: { at: [(snap.point[0] + other[0]) / 2, y, (snap.point[1] + other[1]) / 2], text: `${formatNumber(len)} m` },
+      })
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      gripDragging = false
+      three.gl.domElement.style.cursor = ''
+      useAxisLock.getState().set(null)
+      useGripDrag.setState({ label: null })
+      markDragEnd()
+      const s = useEditorStore.getState()
+      s.setSnapCursor(null)
+      if (!moved) return
+      s.commitPreview(before)
+      const now = s.elements.find((x) => x.id === el.id)
+      if (now) {
+        const a = now.props.start as Vec2
+        const b = now.props.end as Vec2
+        s.notify(`${now.name}: ${formatNumber(Math.hypot(b[0] - a[0], b[1] - a[1]))} m`)
+      }
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  return (
+    <group
+      ref={group}
+      position={[p[0], y + 0.02, p[1]]}
+      onPointerDown={onPointerDown}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHover(true)
+        getThree().gl.domElement.style.cursor = 'grab'
+      }}
+      onPointerOut={() => {
+        setHover(false)
+        getThree().gl.domElement.style.cursor = ''
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* 1 unit = 1 pixel: blue ring with white center, flat on the floor and facing up */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={30}>
+        <circleGeometry args={[hover ? 8 : 6.5, 24]} />
+        <meshBasicMaterial color="#2563eb" depthTest={false} transparent />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} renderOrder={31}>
+        <circleGeometry args={[hover ? 4.5 : 3.5, 24]} />
+        <meshBasicMaterial color="#ffffff" depthTest={false} transparent />
+      </mesh>
+      {/* invisible, larger grab area (works edge-on in 3D too) */}
+      <mesh>
+        <sphereGeometry args={[12, 12, 8]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
+    </group>
+  )
+}
 
 const noop = () => {}
 
