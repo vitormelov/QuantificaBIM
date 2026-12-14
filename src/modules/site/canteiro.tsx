@@ -1,6 +1,5 @@
 import { memo } from 'react'
-import * as THREE from 'three'
-import { Edges, Line } from '@react-three/drei'
+import { Line } from '@react-three/drei'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
@@ -14,7 +13,8 @@ import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdg
 import { formatNumber } from '@/utils/format'
 import { chainClick, nextIndex, polygonClick } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
-import { ContainerModel } from '@/modules/site/siteModels'
+import { BarracaoModel, ContainerModel } from '@/modules/site/siteModels'
+import { lookField } from '@/modules/appearance'
 import { SiteLabel } from '@/modules/site/SiteLabel'
 
 /*
@@ -34,6 +34,7 @@ export const FACILITY_KINDS = {
   banheiro: { label: 'Banheiros', width: 3, depth: 2.5, color: '#93c5fd' },
   escritorio: { label: 'Escritório', width: 4, depth: 3, color: '#c4b5fd' },
   almoxarifado: { label: 'Almoxarifado', width: 5, depth: 4, color: '#fdba74' },
+  cimento: { label: 'Depósito de cimento', width: 3, depth: 3, color: '#d6d3d1' },
 } as const
 export type FacilityKind = keyof typeof FACILITY_KINDS
 
@@ -50,6 +51,7 @@ const CONTAINER_COLORS: Record<FacilityKind, string> = {
   banheiro: '#7fb2e5',
   almoxarifado: '#a3412a',
   refeitorio: '#e8c25a',
+  cimento: '#5b6b7a',
 }
 
 /** Monthly rental of each container, by use and size */
@@ -58,6 +60,8 @@ const CONTAINER_CODES: Record<FacilityKind, Record<keyof typeof CONTAINERS, stri
   banheiro: { container20: '01.007.003', container40: '01.007.004' },
   almoxarifado: { container20: '01.007.005', container40: '01.007.006' },
   refeitorio: { container20: '01.007.007', container40: '01.007.008' },
+  // a closed container like the almoxarifado
+  cimento: { container20: '01.007.005', container40: '01.007.006' },
 }
 const CODES = {
   barracao: '01.006.001',
@@ -97,9 +101,6 @@ export function getFacilityProps(el: ElementRecord) {
   }
 }
 
-/** Roof sheet: a darker shade of the use's color, so each barracão reads in plan */
-const roofColor = (c: string) => '#' + new THREE.Color(c).multiplyScalar(0.78).getHexString()
-
 function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const m = getFacilityProps(element)
@@ -122,22 +123,19 @@ function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps
             {selected && <SelectionEdges />}
           </mesh>
           <group rotation={[0, m.turned ? Math.PI / 2 : 0, 0]}>
-            <ContainerModel length={m.width} depth={m.depth} height={m.height} color={m.color} use={m.kind} ghost={ghost} />
+            <ContainerModel length={m.width} depth={m.depth} height={m.height} color={m.color} use={m.kind === 'cimento' ? 'almoxarifado' : m.kind} ghost={ghost} />
           </group>
         </>
       ) : (
         <>
           <mesh position={[0, m.height / 2, 0]}>
             <boxGeometry args={[m.sx, m.height, m.sz]} />
-            <meshStandardMaterial key={materialKey(ghost)} color={m.color} roughness={0.9} {...ghostMaterial(ghost)} />
-            {!ghost && <Edges color="#78716c" />}
+            <meshBasicMaterial visible={false} />
             {selected && <SelectionEdges />}
           </mesh>
-          {/* Barracão: roof sheet with a small overhang */}
-          <mesh position={[0, m.height + 0.03, 0]} raycast={noRaycast}>
-            <boxGeometry args={[m.sx + 0.3, 0.06, m.sz + 0.3]} />
-            <meshStandardMaterial key={materialKey(ghost)} color={roofColor(m.color)} roughness={0.8} {...ghostMaterial(ghost)} />
-          </mesh>
+          <group rotation={[0, m.turned ? Math.PI / 2 : 0, 0]}>
+            <BarracaoModel length={m.width} depth={m.depth} height={m.height} color={m.color} use={m.kind} element={element} ghost={ghost} />
+          </group>
         </>
       )}
       {!ghost && (
@@ -255,12 +253,14 @@ export const facilityModule: ElementModule = {
       ],
     },
     { key: 'color', label: 'Cor', type: 'color' },
+    { ...lookField, showIf: (el) => !getFacilityProps(el).container },
   ],
   tools: [
     facilityTool('refeitorio'),
     facilityTool('banheiro'),
     facilityTool('escritorio'),
     facilityTool('almoxarifado'),
+    facilityTool('cimento'),
     facilityTool('container'),
   ],
   Render: memo(FacilityMesh),

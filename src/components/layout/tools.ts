@@ -63,6 +63,7 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
         { id: 'facility.banheiro', label: 'Banheiros', icon: 'facility-banheiro' },
         { id: 'facility.escritorio', label: 'Escritório', icon: 'facility-escritorio' },
         { id: 'facility.almoxarifado', label: 'Almoxarifado', icon: 'facility-almoxarifado' },
+        { id: 'facility.cimento', label: 'Depósito de cimento', icon: 'facility-cimento' },
         { id: 'facility.container', label: 'Container', icon: 'facility-container' },
       ],
     },

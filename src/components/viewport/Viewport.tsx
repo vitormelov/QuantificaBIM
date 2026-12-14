@@ -1180,6 +1180,7 @@ function ViewportHints() {
       case 'facility.banheiro':
       case 'facility.escritorio':
       case 'facility.almoxarifado':
+      case 'facility.cimento':
         return 'Clique onde fica o centro do barracão (tamanho padrão; ajuste e troque por container no painel) · Esc termina'
       case 'facility.container':
         return "Clique onde fica o centro do container 20' (uso, tamanho e meses de aluguel no painel) · Esc termina"

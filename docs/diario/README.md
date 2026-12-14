@@ -191,6 +191,7 @@ Os preços são valores de referência do catálogo de teste.
 | Tapume livre, portão e árvores (retirar/manter) em 3D | [tapume e árvores](imagens/2026-12-14-tapume-livre-e-arvores-3d.jpg) |
 | Tapume livre e portão na planta | [planta](imagens/2026-12-14-tapume-livre-planta.jpg) |
 | Containers e centrais detalhados, em 3D | [containers e centrais](imagens/2026-12-14-containers-e-centrais-3d.jpg) |
+| Barracões de compensado e tapume metálico, em 3D | [barracões](imagens/2026-12-14-barracoes-e-tapume-materiais-3d.jpg) |
 
 ---
 
@@ -333,3 +334,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Tapume desenhado à parte; preparação do terreno (limpeza, raspagem, árvores) |
 | 14/12/2026 | Containers e centrais detalhados em 3D |
 | 14/12/2026 | Botão Balões (liga/desliga) e balão sob o mouse vem para a frente |
+| 14/12/2026 | Barracões detalhados, depósito de cimento, tapume/portões com aparência do material e portão arrastável |

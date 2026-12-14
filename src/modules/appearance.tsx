@@ -19,6 +19,9 @@ export type SurfaceKind =
   | 'drywall'
   | 'drywall_ru'
   | 'bloco_gesso'
+  | 'compensado'
+  | 'telha_metalica'
+  | 'fibrocimento'
 
 interface Spec {
   /** Real size of one texture tile (m): width, height */
@@ -186,6 +189,79 @@ const SPECS: Record<SurfaceKind, Spec> = {
         },
       }),
   },
+  compensado: {
+    // one plywood sheet 1,10 × 2,20 m: wood grain along the sheet, darker joint at the edges
+    tile: [1.1, 2.2],
+    draw: (g, w, h, rnd) => {
+      g.fillStyle = '#c99a62'
+      g.fillRect(0, 0, w, h)
+      for (let i = 0; i < 140; i++) {
+        const x = rnd() * w
+        const t = rnd()
+        g.strokeStyle = t > 0.5 ? `rgba(120,78,38,${0.08 + rnd() * 0.12})` : `rgba(235,200,150,${0.1 + rnd() * 0.12})`
+        g.lineWidth = 0.6 + rnd() * 2.2
+        g.beginPath()
+        g.moveTo(x, 0)
+        for (let y = 0; y <= h; y += 24) g.lineTo(x + Math.sin(y / (40 + rnd() * 60) + i) * (2 + rnd() * 5), y)
+        g.stroke()
+      }
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = `rgba(100,62,28,${0.25 + rnd() * 0.2})`
+        g.beginPath()
+        g.ellipse(rnd() * w, rnd() * h, 3 + rnd() * 4, 7 + rnd() * 10, 0, 0, Math.PI * 2)
+        g.fill()
+      }
+      speckle(g, w, h, rnd, 3000, 90, 200, 0.12)
+      // weathering towards the bottom
+      const grad = g.createLinearGradient(0, h * 0.7, 0, h)
+      grad.addColorStop(0, 'rgba(70,50,30,0)')
+      grad.addColorStop(1, 'rgba(70,50,30,0.25)')
+      g.fillStyle = grad
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = 'rgba(60,40,20,0.55)'
+      g.fillRect(0, 0, 3, h)
+      g.fillRect(0, 0, w, 3)
+    },
+  },
+  telha_metalica: {
+    // trapezoidal sheet: ribs every 25 cm
+    tile: [1.0, 1.0],
+    draw: (g, w, h, rnd) => {
+      const pitch = w / 4
+      for (let i = 0; i < 4; i++) {
+        const x0 = i * pitch
+        const grad = g.createLinearGradient(x0, 0, x0 + pitch, 0)
+        grad.addColorStop(0, '#9aa5b1')
+        grad.addColorStop(0.12, '#e2e8f0')
+        grad.addColorStop(0.22, '#f1f5f9')
+        grad.addColorStop(0.32, '#94a3b8')
+        grad.addColorStop(0.45, '#c3ccd6')
+        grad.addColorStop(1, '#bcc6d0')
+        g.fillStyle = grad
+        g.fillRect(x0, 0, pitch, h)
+      }
+      speckle(g, w, h, rnd, 1500, 120, 230, 0.08)
+    },
+  },
+  fibrocimento: {
+    // corrugated cement sheet: waves of ~18 cm
+    tile: [1.1, 1.1],
+    draw: (g, w, h, rnd) => {
+      const waves = 6
+      for (let x = 0; x < w; x++) {
+        const v = Math.round(165 + 35 * Math.sin((x / w) * waves * Math.PI * 2))
+        g.fillStyle = `rgb(${v},${v + 2},${v - 2})`
+        g.fillRect(x, 0, 1, h)
+      }
+      speckle(g, w, h, rnd, 6000, 90, 210, 0.14)
+      for (let i = 0; i < 30; i++) {
+        g.fillStyle = `rgba(60,70,50,${0.05 + rnd() * 0.08})`
+        g.beginPath()
+        g.arc(rnd() * w, rnd() * h, 4 + rnd() * 18, 0, Math.PI * 2)
+        g.fill()
+      }
+    },
+  },
   tijolo: {
     // brick 19 × 5,5 cm + 1 cm joints → module 20 × 6,5 cm
     tile: [0.8, 0.78],
@@ -280,6 +356,7 @@ export function SurfaceMaterial({
   color,
   ghost,
   roughness = 0.9,
+  metalness = 0,
   side,
 }: {
   kind: SurfaceKind
@@ -287,6 +364,7 @@ export function SurfaceMaterial({
   color: string
   ghost?: boolean
   roughness?: number
+  metalness?: number
   side?: THREE.Side
 }) {
   const mode = useEditorStore((s) => s.appearance)
@@ -310,7 +388,7 @@ export function SurfaceMaterial({
       color="#ffffff"
       map={surfaceTexture(kind)}
       roughness={roughness}
-      metalness={0}
+      metalness={metalness}
       side={side}
       onBeforeCompile={triplanar(spec.tile)}
       customProgramCacheKey={() => 'triplanar'}

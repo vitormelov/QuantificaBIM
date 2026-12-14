@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { Mat, Rod, Wheel } from '@/modules/site/vehicles'
+import { SurfaceMaterial } from '@/modules/appearance'
+import type { ElementRecord } from '@/types'
 
 /*
  * Detailed canteiro models: containers (corrugated walls, steel frame, cargo doors,
@@ -346,6 +348,122 @@ export function ArmacaoSet({ w, d, ghost }: { w: number; d: number; ghost?: bool
           </group>
         ))}
       </group>
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------- barracão de madeira
+
+export type BarracaoUse = ContainerUse | 'cimento'
+
+/**
+ * Barracão built on site: cimentado floor, compensado walls on pontaletes, meia-água roof of
+ * fibrocimento sloping to the back, door and windows by use. Length along X, front = +Z.
+ * The depósito de cimento is closed: double door, no windows, raised estrado inside.
+ */
+export function BarracaoModel({ length: L, depth: D, height: H, color, use, element, ghost }: { length: number; depth: number; height: number; color: string; use: BarracaoUse; element?: ElementRecord; ghost?: boolean }) {
+  const floor = 0.12
+  const t = 0.04
+  const rise = Math.min(0.6, D * 0.12)
+  const post = '#6b4a2b'
+  const wall = (
+    <SurfaceMaterial kind="compensado" element={element} color={color} ghost={ghost} />
+  )
+  const gable = useMemo(() => {
+    const sh = new THREE.Shape()
+    sh.moveTo(-D / 2, 0)
+    sh.lineTo(D / 2, 0)
+    sh.lineTo(D / 2, rise)
+    sh.closePath()
+    const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false })
+    g.translate(0, 0, -t / 2)
+    g.rotateY(Math.PI / 2)
+    return g
+  }, [D, rise])
+  const wallH = H - floor
+  const front = D / 2 + 0.005
+  const wide = use === 'almoxarifado' || use === 'cimento'
+  const doorW = wide ? 1.6 : 0.9
+  const doorX = L / 2 - 0.4 - doorW / 2
+  const windows =
+    use === 'escritorio' || use === 'refeitorio'
+      ? Array.from({ length: Math.max(1, Math.floor((L - doorW - 1) / 2.2)) }, (_, i) => -L / 2 + 1.1 + i * 2.2)
+      : use === 'almoxarifado'
+        ? [-L / 2 + 1.1]
+        : []
+  const highWindows = use === 'banheiro' ? Array.from({ length: Math.max(1, Math.floor((L - doorW - 0.6) / 1.1)) }, (_, i) => -L / 2 + 0.7 + i * 1.1) : []
+  const slope = Math.atan2(rise, D + 0.5)
+  return (
+    <group>
+      {/* piso cimentado */}
+      <Box p={[0, floor / 2, 0]} s={[L + 0.2, floor, D + 0.2]} color="#a8a29e" ghost={ghost} rough={0.95} />
+      {/* paredes de compensado */}
+      {[-1, 1].map((s) => (
+        <mesh key={`l${s}`} position={[0, floor + wallH / 2, (s * (D - t)) / 2]} raycast={noRaycast}>
+          <boxGeometry args={[L, wallH, t]} />
+          {wall}
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`e${s}`} position={[(s * (L - t)) / 2, floor + wallH / 2, 0]} raycast={noRaycast}>
+          <boxGeometry args={[t, wallH, D - 2 * t]} />
+          {wall}
+        </mesh>
+      ))}
+      {/* oitões da meia-água (mais alto na frente) */}
+      {[-1, 1].map((s) => (
+        <mesh key={`g${s}`} geometry={gable} position={[(s * (L - t)) / 2, H, 0]} raycast={noRaycast}>
+          {wall}
+        </mesh>
+      ))}
+      <mesh position={[0, H + rise / 2, (D - t) / 2]} raycast={noRaycast}>
+        <boxGeometry args={[L, rise, t]} />
+        {wall}
+      </mesh>
+      {/* pontaletes nos cantos e mata-juntas */}
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[(sx * (L + 0.02)) / 2, floor + wallH / 2, (sz * (D + 0.02)) / 2]} s={[0.08, wallH, 0.08]} color={post} ghost={ghost} />),
+      )}
+      {!ghost &&
+        Array.from({ length: Math.max(0, Math.floor(L / 1.1) - 1) }, (_, i) => -L / 2 + 1.1 * (i + 1)).flatMap((x) =>
+          [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, floor + wallH / 2, s * (D / 2 + 0.012)]} s={[0.06, wallH, 0.02]} color={shade(color === '#ffffff' ? '#c99a62' : '#c99a62', 0.75)} />),
+        )}
+      {/* cobertura em fibrocimento, caindo para os fundos */}
+      <mesh position={[0, H + rise / 2 + 0.05, 0]} rotation={[slope, 0, 0]} raycast={noRaycast}>
+        <boxGeometry args={[L + 0.5, 0.03, Math.hypot(D + 0.5, rise)]} />
+        <SurfaceMaterial kind="fibrocimento" element={element} color={shade(color, 0.78)} ghost={ghost} />
+      </mesh>
+      <Box p={[0, H + rise + 0.02, D / 2 + 0.26]} s={[L + 0.5, 0.15, 0.03]} color={post} ghost={ghost} />
+      {/* porta (dupla no almoxarifado e no depósito de cimento) */}
+      <group position={[doorX, floor, front]}>
+        <Box p={[0, 1.07, 0.01]} s={[doorW + 0.12, 2.16, 0.03]} color={post} ghost={ghost} />
+        {(wide ? [-1, 1] : [0]).map((s) => (
+          <group key={s} position={[(s * doorW) / 4, 1.05, 0.025]}>
+            <Box p={[0, 0, 0]} s={[wide ? doorW / 2 - 0.03 : doorW - 0.06, 2.06, 0.03]} color="#8b5e34" ghost={ghost} />
+            <Box p={[0, 0, 0.02]} s={[0.04, 1.9, 0.01]} r={[0, 0, wide ? s * 0.45 : 0.45]} color="#6b4a2b" ghost={ghost} />
+            <Box p={[wide ? -s * (doorW / 4 - 0.1) : doorW / 2 - 0.12, 0, 0.03]} s={[0.1, 0.03, 0.03]} color="#334155" ghost={ghost} metal={0.8} />
+          </group>
+        ))}
+      </group>
+      {/* janelas com folhas de vidro */}
+      {windows.map((x) => (
+        <group key={x} position={[x, floor + 1.55, front]}>
+          <Box p={[0, 0, 0.01]} s={[1.1, 1.0, 0.03]} color="#f1f5f9" ghost={ghost} />
+          <Box p={[0, 0, 0.02]} s={[0.98, 0.88, 0.03]} color="#1e3a5f" ghost={ghost} metal={0.2} rough={0.1} />
+          <Box p={[0, 0, 0.04]} s={[0.03, 0.88, 0.02]} color="#f1f5f9" ghost={ghost} />
+          <Box p={[0, -0.52, 0.06]} s={[1.2, 0.04, 0.12]} color={post} ghost={ghost} />
+        </group>
+      ))}
+      {highWindows.map((x) => (
+        <group key={x} position={[x, floor + wallH - 0.45, front]}>
+          <Box p={[0, 0, 0.01]} s={[0.6, 0.4, 0.03]} color="#f1f5f9" ghost={ghost} />
+          <Box p={[0, 0, 0.02]} s={[0.5, 0.3, 0.03]} color="#cbd5e1" ghost={ghost} rough={0.2} />
+        </group>
+      ))}
+      {/* depósito de cimento: placa na frente */}
+      {use === 'cimento' && (
+        <Box p={[doorX - doorW / 2 - 0.7, floor + 1.7, front + 0.02]} s={[0.9, 0.3, 0.02]} color="#f8fafc" ghost={ghost} />
+      )}
     </group>
   )
 }

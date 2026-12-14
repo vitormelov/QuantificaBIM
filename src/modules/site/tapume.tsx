@@ -9,7 +9,8 @@ import { pointInPolygon } from '@/geometry/polygon'
 import { wallCenter, wallLength, wallYaw } from '@/geometry/wall'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { acceptDrawClick } from '@/utils/drawGuard'
-import { elementClick, materialKey, SelectionEdges } from '@/modules/shared'
+import { elementClick, SelectionEdges } from '@/modules/shared'
+import { SurfaceMaterial, lookField, type SurfaceKind } from '@/modules/appearance'
 import { formatNumber } from '@/utils/format'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
@@ -22,8 +23,8 @@ import { getSiteProps } from '@/modules/site'
  */
 
 export const TAPUME_MATERIALS = {
-  compensado: { label: 'Chapa compensada 12 mm', code: '01.002.001', color: '#c9a66b', top: '#8a6a3b' },
-  metalico: { label: 'Telha metálica trapezoidal', code: '01.002.002', color: '#cbd5e1', top: '#64748b' },
+  compensado: { label: 'Chapa compensada 12 mm', code: '01.002.001', color: '#c9a66b', top: '#8a6a3b', surface: 'compensado' as SurfaceKind },
+  metalico: { label: 'Telha metálica trapezoidal', code: '01.002.002', color: '#cbd5e1', top: '#64748b', surface: 'telha_metalica' as SurfaceKind },
 } as const
 export type TapumeMaterial = keyof typeof TAPUME_MATERIALS
 
@@ -93,14 +94,13 @@ function TapumeMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
         return (
           <mesh key={d0} position={[c[0], baseY + t.height / 2, c[2]]} rotation={[0, yaw, 0]}>
             <boxGeometry args={[0.04, t.height, d1 - d0]} />
-            <meshStandardMaterial
-              key={materialKey(ghost)}
+            <SurfaceMaterial
+              kind={look.surface}
+              element={element}
               color={look.color}
+              ghost={ghost}
               roughness={t.material === 'metalico' ? 0.45 : 0.9}
-              metalness={t.material === 'metalico' ? 0.5 : 0}
-              transparent
-              opacity={ghost ? 0.15 : 0.85}
-              depthWrite={!ghost}
+              metalness={t.material === 'metalico' ? 0.35 : 0}
             />
             {selected && <SelectionEdges />}
           </mesh>
@@ -186,6 +186,7 @@ export const tapumeModule: ElementModule = {
       options: (Object.keys(TAPUME_MATERIALS) as TapumeMaterial[]).map((k) => ({ value: k, label: TAPUME_MATERIALS[k].label })),
     },
     { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 1.8, max: 3.5, step: 0.1 },
+    lookField,
   ],
   tools: [
     {

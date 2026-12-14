@@ -185,6 +185,15 @@ export function IconContainer(props: IconProps) {
   )
 }
 
+export function IconCimento(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 10l9-6 9 6v10H3z" />
+      <path d="M7 20v-5h10v5M7 17.5h10" />
+    </svg>
+  )
+}
+
 export function IconTapume(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -409,6 +418,7 @@ const MAP = {
   'facility-banheiro': IconBanheiro,
   'facility-escritorio': IconEscritorio,
   'facility-almoxarifado': IconAlmoxarifado,
+  'facility-cimento': IconCimento,
   'facility-container': IconContainer,
   tapume: IconTapume,
   'tapume-contorno': IconTapumeContorno,

@@ -22,6 +22,18 @@ export const useSiteLabels = create<{ on: boolean; hot: string | null; toggle: (
   setHot: (hot) => set({ hot }),
 }))
 
+function forward(ev: PointerEvent | WheelEvent, from: HTMLElement) {
+  let node: HTMLElement | null = from.parentElement
+  let canvas: HTMLCanvasElement | null = null
+  while (node && !canvas) {
+    canvas = node.querySelector('canvas')
+    node = node.parentElement
+  }
+  if (!canvas) return
+  const copy = ev instanceof WheelEvent ? new WheelEvent(ev.type, ev) : new PointerEvent(ev.type, ev)
+  canvas.dispatchEvent(copy)
+}
+
 export function SiteLabel({ id, position, children }: { id: string; position: [number, number, number]; children: ReactNode }) {
   const on = useSiteLabels((s) => s.on)
   const hot = useSiteLabels((s) => s.hot === id)
@@ -33,6 +45,10 @@ export function SiteLabel({ id, position, children }: { id: string; position: [n
         className={`cursor-pointer rounded ${hot ? 'ring-2 ring-[var(--color-accent)] shadow-lg' : ''}`}
         onMouseEnter={() => useSiteLabels.getState().setHot(id)}
         onMouseLeave={() => useSiteLabels.getState().hot === id && useSiteLabels.getState().setHot(null)}
+        // Press and scroll go on to the drawing underneath, so dragging (a portão along its
+        // tapume, a vaga…) and zooming still work where a balão sits on top of the object.
+        onPointerDown={(e) => forward(e.nativeEvent, e.currentTarget)}
+        onWheel={(e) => forward(e.nativeEvent, e.currentTarget)}
         onClick={(e) => {
           e.stopPropagation()
           useEditorStore.getState().selectOne(id)

@@ -112,6 +112,8 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.022', description: 'Locação de serra circular de bancada', unit: 'mês', type: 'equipamento', price: 230.0 },
   { code: 'EQ.023', description: 'Locação de policorte e dobradeira manual de vergalhões', unit: 'mês', type: 'equipamento', price: 260.0 },
   { code: 'MA.095', description: 'Telha metálica trapezoidal galvanizada 0,43 mm', unit: 'm²', type: 'material', price: 48.0 },
+  { code: 'MA.096', description: 'Portão de tapume em quadro metálico e telha trapezoidal, com ferragens', unit: 'un', type: 'material', price: 1350.0 },
+  { code: 'MA.097', description: 'Porta de tapume metálica 0,90 × 2,10 m com batente e ferragens', unit: 'un', type: 'material', price: 520.0 },
   { code: 'EQ.024', description: 'Motosserra', unit: 'h', type: 'equipamento', price: 14.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
@@ -667,6 +669,20 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'un',
     items: [c('MA.094', 1), c('MO.003', 2), c('MO.002', 2)],
+  },
+  {
+    code: '01.002.012',
+    description: 'Portão de tapume metálico (quadro de aço e telha trapezoidal) para pessoas e veículos',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.096', 1), c('MO.003', 3), c('MO.002', 3)],
+  },
+  {
+    code: '01.002.013',
+    description: 'Porta de tapume metálica para acesso de pedestres',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.097', 1), c('MO.003', 2), c('MO.002', 2)],
   },
   {
     code: '01.003.001',
