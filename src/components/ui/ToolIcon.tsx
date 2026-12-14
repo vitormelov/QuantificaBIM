@@ -185,6 +185,27 @@ export function IconContainer(props: IconProps) {
   )
 }
 
+export function IconTapumePortao(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M2 18h3V8H2M22 18h-3V8h3" />
+      <rect x="5" y="8" width="7" height="10" />
+      <rect x="12" y="8" width="7" height="10" />
+      <path d="M5 18l7-10M19 18l-7-10" />
+    </svg>
+  )
+}
+
+export function IconTapumePorta(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M2 19h7V6H2M22 19h-7V6h7" />
+      <rect x="9" y="8" width="6" height="11" />
+      <path d="M13.5 13.5h.01" />
+    </svg>
+  )
+}
+
 export function IconRoad(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -283,6 +304,8 @@ const MAP = {
   'facility-escritorio': IconEscritorio,
   'facility-almoxarifado': IconAlmoxarifado,
   'facility-container': IconContainer,
+  'tapume-portao': IconTapumePortao,
+  'tapume-porta': IconTapumePorta,
   road: IconRoad,
   locacao: IconLocacao,
   excavation: IconExcavation,

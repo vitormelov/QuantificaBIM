@@ -47,21 +47,60 @@ export function siteSides(el: ElementRecord) {
   })
 }
 
-export function siteMeasures(el: ElementRecord) {
+/** Portão ('portao') or porta of the tapume, as stored. */
+export function getOpeningProps(el: ElementRecord) {
+  const p = el.props
+  const kind: 'portao' | 'porta' = p.kind === 'porta' ? 'porta' : 'portao'
+  return {
+    kind,
+    side: Math.max(0, Math.round(Number(p.side ?? 0))),
+    /** Distance from the side's first corner to the middle of the opening, m */
+    at: Number(p.at ?? 0),
+    width: Math.max(0.6, Number(p.width ?? (kind === 'porta' ? 1 : GATE_WIDTH))),
+  }
+}
+
+/** Where an opening really is: kept inside its side. Null if the side is gone. */
+export function openingSpan(el: ElementRecord, site: ElementRecord) {
+  const o = getOpeningProps(el)
+  const side = siteSides(site)[o.side]
+  if (!side || side.length < 0.1) return null
+  const width = Math.min(o.width, side.length)
+  const at = Math.min(Math.max(o.at, width / 2), side.length - width / 2)
+  return { ...o, width, at, from: at - width / 2, to: at + width / 2, side }
+}
+
+/** Portões and portas placed on the tapume of `site`. */
+export function siteOpeningSpans(site: ElementRecord, elements: ElementRecord[]) {
+  return elements
+    .filter((e) => e.type === 'tapumeOpening' && e.relations.hostId === site.id)
+    .map((e) => openingSpan(e, site))
+    .filter((o): o is NonNullable<typeof o> => !!o)
+}
+
+/** `elements` (the whole model) lets drawn portões/portas open gaps in the tapume. */
+export function siteMeasures(el: ElementRecord, elements: ElementRecord[] = useEditorStore.getState().elements) {
   const s = getSiteProps(el)
   const sides = siteSides(el)
   const area = polygonArea(s.vertices)
   const perimeter = polygonPerimeter(s.vertices)
   const sidesOn = sides.filter((sd) => sd.on)
   const tapumeSidesLength = sidesOn.reduce((a, sd) => a + sd.length, 0)
+  // Drawn portões/portas replace the old "number of gates" (and bill themselves).
+  const openings = siteOpeningSpans(el, elements).filter((o) => o.side.on)
+  const openingsLength = openings.reduce((a, o) => a + o.width, 0)
+  const drawn = siteOpeningSpans(el, elements).length > 0
   // Gates only make sense where there is tapume.
-  const gates = sidesOn.length > 0 ? s.gates : 0
-  const tapumeLength = Math.max(0, tapumeSidesLength - gates * GATE_WIDTH)
+  const gates = sidesOn.length > 0 && !drawn ? s.gates : 0
+  const tapumeLength = Math.max(0, tapumeSidesLength - gates * GATE_WIDTH - openingsLength)
   return {
     ...s,
     gates,
     area,
     perimeter,
+    drawnOpenings: drawn,
+    openings: openings.length,
+    openingsLength,
     sideCount: sides.length,
     sidesOnCount: sidesOn.length,
     tapumeSidesLength,
@@ -91,7 +130,9 @@ function SiteMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const gl = useThree((s) => s.gl)
   const [hovered, setHovered] = useState<number | null>(null)
   const { vertices, tapumeHeight, color } = getSiteProps(element)
+  const elements = useEditorStore((s) => s.elements)
   const sides = useMemo(() => siteSides(element), [element])
+  const openings = useMemo(() => siteOpeningSpans(element, elements), [element, elements])
   if (vertices.length < 3) return null
   // Just above the invisible drawing plane at the level, so the lot itself can be clicked.
   const y = baseY + 0.003
@@ -131,11 +172,25 @@ function SiteMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         sides.map((side) => {
           if (side.length < 0.05) return null
           if (!side.on && ghost) return null
-          const c = wallCenter(side.a, side.b)
           const hot = hovered === side.index
+          // Solid stretches between the portões/portas of this side.
+          const gaps = openings.filter((o) => o.side.index === side.index).sort((x, y) => x.from - y.from)
+          const pieces: [number, number][] = []
+          let from = 0
+          for (const g of gaps) {
+            if (g.from > from + 0.01) pieces.push([from, g.from])
+            from = Math.max(from, g.to)
+          }
+          if (side.length > from + 0.01) pieces.push([from, side.length])
+          const at = (d: number): Vec2 => [
+            side.a[0] + ((side.b[0] - side.a[0]) * d) / side.length,
+            side.a[1] + ((side.b[1] - side.a[1]) * d) / side.length,
+          ]
+          return pieces.map(([d0, d1]) => {
+          const c = wallCenter(at(d0), at(d1))
           return (
             <mesh
-              key={side.index}
+              key={`${side.index}-${d0}`}
               position={[c[0], baseY + tapumeHeight / 2, c[2]]}
               rotation={[0, wallYaw(side.a, side.b), 0]}
               raycast={ghost ? noRaycast : undefined}
@@ -156,7 +211,7 @@ function SiteMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
                 gl.domElement.style.cursor = ''
               }}
             >
-              <boxGeometry args={[side.on ? 0.03 : 0.02, tapumeHeight, side.length]} />
+              <boxGeometry args={[side.on ? 0.03 : 0.02, tapumeHeight, d1 - d0]} />
               <meshStandardMaterial
                 color={side.on ? (hot ? '#a87f3d' : '#c9a66b') : hot ? '#f87171' : '#fca5a5'}
                 transparent
@@ -166,6 +221,7 @@ function SiteMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
               />
             </mesh>
           )
+          })
         })}
     </group>
   )
@@ -206,7 +262,16 @@ export const siteModule: ElementModule = {
   quantify: () => [],
   propertiesSchema: [
     { key: 'tapumeHeight', label: 'Altura do tapume', type: 'number', unit: 'm', min: 1.8, max: 3, step: 0.1 },
-    { key: 'gates', label: 'Portões no tapume (4m cada)', type: 'number', min: 0, max: 6, step: 1 },
+    {
+      key: 'gates',
+      label: 'Portões no tapume (4m cada)',
+      type: 'number',
+      min: 0,
+      max: 6,
+      step: 1,
+      // Once portões/portas are drawn on the tapume, they count instead.
+      showIf: (el) => siteOpeningSpans(el, useEditorStore.getState().elements).length === 0,
+    },
     { key: 'color', label: 'Cor', type: 'color' },
   ],
   tools: [

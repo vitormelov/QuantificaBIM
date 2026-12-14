@@ -1116,6 +1116,10 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do terreno'
           : 'Clique no canto oposto do terreno · Tab digita largura e profundidade · Esc cancela'
+      case 'tapume.portao':
+        return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
+      case 'tapume.porta':
+        return 'Clique em cima do tapume (divisa do terreno) onde fica a porta de pedestres · Esc termina'
       case 'facility.refeitorio':
       case 'facility.banheiro':
       case 'facility.escritorio':

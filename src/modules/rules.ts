@@ -88,7 +88,7 @@ const limpezaTerreno: BudgetRule = {
   pkg: 'terreno',
   apply: (ctx) =>
     ofType(ctx, 'site').flatMap((s) => {
-      const m = siteMeasures(s)
+      const m = siteMeasures(s, ctx.elements)
       return line(ctx, '01.001.001', m.area, 'preliminares', `${f(m.area)} m² de terreno a limpar`, s)
     }),
 }
@@ -101,14 +101,16 @@ const tapume: BudgetRule = {
   pkg: 'terreno',
   apply: (ctx) =>
     ofType(ctx, 'site').flatMap((s) => {
-      const m = siteMeasures(s)
+      const m = siteMeasures(s, ctx.elements)
       return [
         ...line(
           ctx,
           '01.002.001',
           m.tapumeArea,
           'preliminares',
-          `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${m.gates} portão(ões) de 4 m = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`,
+          m.drawnOpenings
+            ? `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${f(m.openingsLength)} m de portões/portas = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`
+            : `${f(m.tapumeSidesLength)} m de divisa com tapume (${m.sidesOnCount} de ${m.sideCount} lados) − ${m.gates} portão(ões) de 4 m = ${f(m.tapumeLength)} m × ${f(m.tapumeHeight)} m de altura`,
           s,
         ),
         ...line(ctx, '01.002.010', m.gates, 'preliminares', 'acesso de pessoas, materiais e caminhões', s),

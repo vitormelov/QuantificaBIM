@@ -21,6 +21,8 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
     { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'site.rect', label: 'Terreno', icon: 'site' },
     { id: 'site.draw', label: 'Irregular', icon: 'site-poly' },
+    { id: 'tapume.portao', label: 'Portão', icon: 'tapume-portao' },
+    { id: 'tapume.porta', label: 'Porta', icon: 'tapume-porta' },
     { id: 'facility.refeitorio', label: 'Refeitório', icon: 'facility-refeitorio' },
     { id: 'facility.banheiro', label: 'Banheiros', icon: 'facility-banheiro' },
     { id: 'facility.escritorio', label: 'Escritório', icon: 'facility-escritorio' },

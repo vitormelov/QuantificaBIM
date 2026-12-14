@@ -107,6 +107,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.019', description: 'Locação de container 40 pés refeitório (com bancadas)', unit: 'mês', type: 'equipamento', price: 1500.0 },
   { code: 'EQ.020', description: 'Caminhão munck para transporte de container (viagem)', unit: 'un', type: 'equipamento', price: 1100.0 },
   { code: 'MA.092', description: 'Telha de fibrocimento ondulada 6mm', unit: 'm²', type: 'material', price: 32.0 },
+  { code: 'MA.094', description: 'Porta de tapume em compensado 0,90 × 2,10 m com batente e ferragens', unit: 'un', type: 'material', price: 260.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
 
@@ -570,6 +571,13 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'un',
     items: [c('MA.076', 1), c('MO.003', 4), c('MO.002', 4)],
+  },
+  {
+    code: '01.002.011',
+    description: 'Porta de tapume para acesso de pedestres',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.094', 1), c('MO.003', 2), c('MO.002', 2)],
   },
   {
     code: '01.003.001',

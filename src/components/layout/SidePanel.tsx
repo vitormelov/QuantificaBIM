@@ -730,7 +730,7 @@ function TapumeSides({ site }: { site: ElementRecord }) {
 /** Door/window position as clear distances to the wall's two corners. */
 function OpeningPosition({ element, elements }: { element: ElementRecord; elements: ElementRecord[] }) {
   const wall = elements.find((e) => e.id === element.relations.hostId)
-  if (!wall) return null
+  if (!wall || wall.type !== 'wall') return null
   const range = openingRange(wall, elements)
   const op = getOpeningProps(element)
   const [gapStart, gapEnd] = openingGaps(op.offset * range.length, op.width, range)
