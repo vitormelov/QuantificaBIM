@@ -7,6 +7,8 @@ import { snapToScene, snapWorldToGrid } from '@/engine/snap'
 import { useEditorStore } from '@/store/editorStore'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
+import { planVisibility, viewRangeOf, visibilityNow } from '@/modules/viewRange'
+import { ViewRangeButton } from '@/components/viewport/ViewRangePanel'
 import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
@@ -130,6 +132,8 @@ function isEditable(el: ElementRecord, store: ReturnType<typeof useEditorStore.g
     (store.levels.find((l) => l.id === store.activeLevelId) ?? store.levels[0])?.elevation ?? 0
   const elementY = store.levels.find((l) => l.id === el.placement.levelId)?.elevation ?? 0
   if (elementY > activeY + 1e-3) return false
+  // In plan, what the view range shows light is only a reference.
+  if (visibilityNow(el) !== 'normal') return false
   const pkg = registry.get(el.type)?.package
   return store.activePackage === 'orcamento' || pkg === store.activePackage
 }
@@ -370,6 +374,7 @@ function SceneContent() {
   const activeLevel = levels.find((l) => l.id === activeLevelId) ?? levels[0]
   const activeY = activeLevel?.elevation ?? 0
   const plan = useEditorStore((s) => s.viewMode === 'planta')
+  const viewRanges = useEditorStore((s) => s.viewRanges)
   const getThree = useThree((s) => s.get)
 
   const onGroundClick = useCallback((e: ThreeEvent<MouseEvent>) => {
@@ -432,9 +437,7 @@ function SceneContent() {
   )
 
   const renderables = useMemo(() => {
-    const below = levels
-      .filter((l) => l.elevation < activeY - 1e-3)
-      .sort((a, b) => b.elevation - a.elevation)[0]?.id
+    const range = viewRangeOf(activeLevelId, levels, viewRanges)
     return elements.map((el) => {
       if (hiddenTypes.includes(el.type)) return null
       const mod = registry.get(el.type)
@@ -442,15 +445,10 @@ function SceneContent() {
       const Render = mod.Render
       let underlay = false
       if (plan) {
-        // Planta baixa of the active level (Revit's floor plan): only this story, cut below
-        // its ceiling. The slab that is this story's floor (roof slab of the story below)
-        // shows as a light reference.
-        const isRoofSlab = el.type === 'slab' && el.props.mode !== 'piso'
-        if (el.placement.levelId === activeLevelId) {
-          if (el.type === 'ceiling' || isRoofSlab) return null
-        } else if (el.placement.levelId === below && isRoofSlab) {
-          underlay = true
-        } else return null
+        // Planta baixa of the active level, cut by its faixa da vista (view range).
+        const v = planVisibility(el, levels, activeLevelId, range)
+        if (v === 'hidden') return null
+        if (v === 'ghost') underlay = true
       }
       // Context, not editable: levels above the active one and the other package's elements.
       const ghost =
@@ -467,7 +465,7 @@ function SceneContent() {
         />
       )
     })
-  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage, plan, levels, activeLevelId])
+  }, [elements, selectedIds, onElementSelect, hiddenTypes, levelElevation, activeY, activePackage, plan, levels, activeLevelId, viewRanges])
 
   return (
     <>
@@ -780,6 +778,7 @@ function ViewControls() {
       <button type="button" className={btn} onClick={() => requestCamera('fit')} title="Enquadrar tudo (F)">
         Enquadrar
       </button>
+      {plan && <ViewRangeButton className={btn} />}
       <div className="mx-0.5 h-4 w-px bg-[var(--color-border)]" />
       <button
         type="button"

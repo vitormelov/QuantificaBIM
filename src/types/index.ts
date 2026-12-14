@@ -96,10 +96,27 @@ export interface Underlay {
   visible: boolean
 }
 
+/**
+ * Faixa da vista of a floor plan (like Revit's view range). Heights in meters from the
+ * floor of the plan's level: top ≥ cut ≥ bottom ≥ depth.
+ */
+export interface ViewRange {
+  /** Faixa principal superior: above it nothing shows */
+  top: number
+  /** Plano de corte: what it cuts or what is below it (down to bottom) shows normally */
+  cut: number
+  /** Faixa principal inferior */
+  bottom: number
+  /** Profundidade da vista: between it and bottom, shown light (beyond) */
+  depth: number
+}
+
 export interface ProjectDocument {
   elements: ElementRecord[]
   levels: Level[]
   underlays?: Underlay[]
+  /** Faixa da vista per level (missing: the default preset) */
+  viewRanges?: Record<string, ViewRange>
   budget?: BudgetSettings
   version: number
 }

@@ -19,6 +19,7 @@ import {
   type QuantitySummary,
   type Vec2,
   type Underlay,
+  type ViewRange,
   type WorkspaceId,
 } from '@/types'
 import { createId, stampMeta, touchMeta } from '@/utils/id'
@@ -125,6 +126,9 @@ export interface EditorState {
   configureAutosave: () => void
   touchAutosave: () => void
   updateMeta: (patch: Partial<ProjectMeta>) => void
+  /** Faixa da vista of each floor plan (by level id); missing → default preset */
+  viewRanges: Record<string, ViewRange>
+  setViewRange: (levelId: string, range: ViewRange) => void
   /** Bases (PDF/imagens) to draw over */
   underlays: Underlay[]
   selectedUnderlayId: string | null
@@ -227,6 +231,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       elements: structuredClone(project.document.elements),
       levels: structuredClone(levels),
       underlays: structuredClone(project.document.underlays ?? []),
+      viewRanges: structuredClone(project.document.viewRanges ?? {}),
       selectedUnderlayId: null,
       budget,
       // A new, empty project starts where the job starts: on the lot.
@@ -256,6 +261,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       elements: [],
       levels: [],
       underlays: [],
+      viewRanges: {},
       selectedUnderlayId: null,
       budget: DEFAULT_BUDGET,
       activeLevelId: null,
@@ -571,7 +577,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     persistenceBridge.configure(
       async () => {
         // Snapshot synchronously so a flush during clearProject still saves the right data.
-        const { project, elements, levels, budget, summary, underlays } = get()
+        const { project, elements, levels, budget, summary, underlays, viewRanges } = get()
         if (!project) return
         const next: Project = {
           meta: {
@@ -586,6 +592,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             levels: structuredClone(levels),
             budget: structuredClone(budget),
             underlays: structuredClone(underlays),
+            viewRanges: structuredClone(viewRanges),
           },
         }
         await projectService.save(next)
@@ -600,6 +607,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     persistenceBridge.schedule()
   },
 
+  viewRanges: {},
+  setViewRange: (levelId, range) => {
+    set({ viewRanges: { ...get().viewRanges, [levelId]: range } })
+    get().touchAutosave()
+  },
   underlays: [],
   selectedUnderlayId: null,
   addUnderlay: (u) => {

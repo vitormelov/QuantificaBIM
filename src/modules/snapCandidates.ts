@@ -4,6 +4,7 @@ import type { Vec2 } from '@/types'
 import { edgesOf } from '@/modules/align'
 import { getCachedVectors } from '@/services/underlayImages'
 import { columnHeight } from '@/modules/structure/column'
+import { visibilityNow } from '@/modules/viewRange'
 
 /**
  * Snap references of the active level, like Revit's: every corner of a column, beam, wall,
@@ -17,6 +18,8 @@ export function sceneSnapCandidates(state: Pick<EditorState, 'levels' | 'activeL
   const out: SnapCandidate[] = state.draftVertices.map((point) => ({ point, heights: [base], kind: 'endpoint' }))
   for (const el of state.elements) {
     if (el.placement.levelId !== state.activeLevelId) continue
+    // In plan, only what the view range shows (normal or light) gives snaps.
+    if (visibilityNow(el) === 'hidden') continue
     const y = base + (el.placement.offset ?? 0)
     const p = el.props
     let heights: number[]
