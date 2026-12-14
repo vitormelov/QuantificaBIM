@@ -11,6 +11,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { formatNumber } from '@/utils/format'
 import { stickyProps } from '@/modules/sticky'
+import { spotCounts } from '@/modules/site/parking'
 
 /*
  * Áreas de apoio do canteiro: baias de agregados (brita e areias), centrais de concreto,
@@ -55,9 +56,6 @@ const CODES = {
   coberturaEstac: '01.009.050',
 }
 
-/** Width of one parking space, m */
-const VAGA = 2.5
-
 export function getYardProps(el: ElementRecord) {
   const p = el.props
   const kind: YardKind = (p.kind as YardKind) in YARD_KINDS ? (p.kind as YardKind) : 'baia'
@@ -65,15 +63,12 @@ export function getYardProps(el: ElementRecord) {
   const material: Aggregate = (p.material as Aggregate) in AGGREGATES ? (p.material as Aggregate) : 'areia_media'
   const pavement: Pavement = (p.pavement as Pavement) in PAVEMENTS ? (p.pavement as Pavement) : 'brita'
   const width = Math.max(1, Number(p.width ?? preset.width))
-  /** Parking spaces of 2,50 m that fit along the length (just for the painted lines) */
-  const vagas = Math.max(1, Math.floor(width / VAGA + 1e-6))
   const depth = Math.max(1, Number(p.depth ?? preset.depth))
   const turned = p.rotation === '90'
   return {
     kind,
     material,
     pavement,
-    vagas,
     covered: p.covered === 'sim',
     position: (p.position as Vec2) ?? [0, 0],
     width,
@@ -89,7 +84,18 @@ export function getYardProps(el: ElementRecord) {
 export function yardLabel(el: ElementRecord) {
   const m = getYardProps(el)
   if (m.kind === 'baia') return `Baia de ${AGGREGATES[m.material].label.toLowerCase()}`
-  if (m.kind === 'estacionamento') return `Estacionamento${m.covered ? ' coberto' : ''} · ~${m.vagas} vagas`
+  if (m.kind === 'estacionamento') {
+    // Vagas placed inside it
+    const [x, z] = m.position
+    const inside = (p: Vec2) => Math.abs(p[0] - x) <= m.sx / 2 && Math.abs(p[1] - z) <= m.sz / 2
+    const n = spotCounts(useEditorStore.getState().elements, inside)
+    const parts = [
+      n.carro && `${n.carro} carro${n.carro > 1 ? 's' : ''}`,
+      n.moto && `${n.moto} moto${n.moto > 1 ? 's' : ''}`,
+      n.bicicleta && `${n.bicicleta} bicicleta${n.bicicleta > 1 ? 's' : ''}`,
+    ].filter(Boolean)
+    return `Estacionamento${m.covered ? ' coberto' : ''}${parts.length ? ' · ' + parts.join(', ') : ''}`
+  }
   return YARD_KINDS[m.kind].label
 }
 
@@ -99,6 +105,8 @@ const ROOF = '#94a3b8'
 
 function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
+  // the estacionamento's label counts the vagas inside it
+  useEditorStore((s) => (element.props.kind === 'estacionamento' ? s.elements.filter((e) => e.type === 'parkingSpot').length + ':' + s.elements.filter((e) => e.type === 'parkingSpot').map((e) => String(e.props.position) + e.props.kind).join() : ''))
   const m = getYardProps(element)
   const [x, z] = m.position
   const w = m.width
@@ -232,14 +240,6 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
             </>
           )
         })()}
-      {m.kind === 'estacionamento' &&
-        !ghost &&
-        Array.from({ length: m.vagas + 1 }, (_, i) => (
-          <mesh key={i} position={[-(m.vagas * VAGA) / 2 + i * VAGA, 0.085, 0]} raycast={noRaycast}>
-            <boxGeometry args={[0.1, 0.01, d - 0.3]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-        ))}
 
       {!ghost && (
         <Html position={[0, top + 0.3, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>

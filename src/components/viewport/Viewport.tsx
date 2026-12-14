@@ -1126,6 +1126,10 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Estacionamento: clique no primeiro canto'
           : 'Clique no canto oposto · Tab digita comprimento e largura · piso e cobertura no painel · Esc cancela'
+      case 'spot.carro':
+      case 'spot.moto':
+      case 'spot.bicicleta':
+        return 'Clique onde fica cada vaga (quantas quiser) · gire 90° no painel ou com a tecla de girar · Esc termina'
       case 'tapume.portao':
         return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
       case 'tapume.porta':

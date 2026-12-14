@@ -253,6 +253,37 @@ export function IconYardEstacionamento(props: IconProps) {
   )
 }
 
+export function IconSpotCarro(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M5 16V12l2-5h10l2 5v4z" />
+      <path d="M5 12h14" />
+      <circle cx="8" cy="16.5" r="1.5" />
+      <circle cx="16" cy="16.5" r="1.5" />
+    </svg>
+  )
+}
+
+export function IconSpotMoto(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="6" cy="16" r="3" />
+      <circle cx="18" cy="16" r="3" />
+      <path d="M6 16l4-6h4l4 6M14 10l-1-3h2" />
+    </svg>
+  )
+}
+
+export function IconSpotBicicleta(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="6" cy="16" r="3.5" />
+      <circle cx="18" cy="16" r="3.5" />
+      <path d="M6 16l4-7h6l2 7M10 9l3 7h-7M15 6h2" />
+    </svg>
+  )
+}
+
 export function IconRoad(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -358,6 +389,9 @@ const MAP = {
   'yard-central_forma': IconYardForma,
   'yard-central_armacao': IconYardArmacao,
   'yard-estacionamento': IconYardEstacionamento,
+  'spot-carro': IconSpotCarro,
+  'spot-moto': IconSpotMoto,
+  'spot-bicicleta': IconSpotBicicleta,
   road: IconRoad,
   locacao: IconLocacao,
   excavation: IconExcavation,

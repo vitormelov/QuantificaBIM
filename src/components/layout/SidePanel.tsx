@@ -797,7 +797,7 @@ function QuickStart() {
           provisórias entram sozinhos). Depois, um clique coloca o <b>Refeitório</b>, os{' '}
           <b>Banheiros</b>, o <b>Escritório</b>, o <b>Almoxarifado</b> ou um <b>Container</b> — no
           painel escolha barracão de madeira ou container. <b>Arruamento</b> se desenha como parede;{' '}
-          <b>Locação</b> é o gabarito em volta da obra. <b>Portão</b> e <b>Porta</b>: clique em cima do tapume. <b>Baias</b> de brita e areias, <b>centrais</b> de concreto, formas e armação e o <b>estacionamento</b>: um clique onde ficam.
+          <b>Locação</b> é o gabarito em volta da obra. <b>Portão</b> e <b>Porta</b>: clique em cima do tapume. <b>Baias</b> de brita e areias, <b>centrais</b> de concreto, formas e armação : um clique onde ficam. <b>Estacionamento</b>: dois cliques nos cantos; dentro dele, <b>vagas</b> de carro, moto e bicicleta (clicando ao lado de uma, a próxima encosta nela).
         </p>
       ) : pkg === 'terraplenagem' ? (
         <p>
