@@ -252,6 +252,28 @@ Desenhando, cada tomada e cada metro de tubo vira quantidade.
 | Eletroduto no teto, ponto de luz e tomada, com o painel | [instalações](imagens/2026-12-14-instalacoes-eletrica.jpg) |
 | Completo com as chaves de pacotes | [pacotes](imagens/2026-12-14-completo-pacotes.jpg) |
 
+**Atualização: instalações com cara de produto de verdade.**
+- **Trechos com o visual do mercado:** eletroduto corrugado amarelo/laranja com anéis;
+  PVC marrom (água fria), PPR verde (água quente), esgoto branco, todos com luvas a cada
+  barra de 3 m; aço galvanizado vermelho do incêndio; eletrocalha perfurada e duto de ar
+  galvanizado com flanges, ambos presos por tirantes na laje; frigorígena preta isolada
+  com as pontas de cobre; cabo de cobre nu do SPDA.
+- **Pontos com modelo próprio:** tomada e interruptor 4×2 (tomada de 20 A vermelha),
+  quadro de distribuição com disjuntores, padrão de entrada, registro, torneira, chuveiro,
+  hidrômetro, caixa d'água, bacia com caixa acoplada, lavatório com coluna, ralos, caixas
+  de inspeção, fossa e filtro, splits, cassete, condensadora, câmeras dome e bullet, NVR,
+  extintores com placa, abrigo de hidrante com mangueira, sprinkler, detector, bomba de
+  incêndio, caixas de som, rack de dados, captor do para-raios, abrigo de GLP, interfone…
+- **Encosta sozinho na parede:** tomada, quadro, split, extintor e outros itens de parede
+  colados perto de uma parede vão para a face dela, virados para fora.
+
+| Cena | Arquivo |
+|---|---|
+| Parede com hidrante, extintor, split, câmera e quadro | [parede](imagens/2026-12-14-instalacoes-parede.jpg) |
+| Banheiro: bacia, lavatório, torneira, registro, quadro | [banheiro](imagens/2026-12-14-instalacoes-banheiro.jpg) |
+| Duto com flanges, bomba, caixa d'água e tubos | [dutos](imagens/2026-12-14-instalacoes-dutos.jpg) |
+| Eletroduto corrugado, aço do incêndio com luva e frigorígena | [eletroduto](imagens/2026-12-14-eletroduto-corrugado.jpg) |
+
 ---
 
 ## Ideias de série de posts
@@ -397,3 +419,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Zoom que não trava de perto: a câmera avança na direção do cursor |
 | 14/12/2026 | Prévia translúcida no cursor, pavimentos com nome e subsolo, escavação por níveis e cortes |
 | 14/12/2026 | Pacote Instalações (12 sistemas), abas reordenadas, chaves de pacotes no Completo e calçada/área de brita |
+| 14/12/2026 | Instalações com modelos 3D de mercado (tubos, eletrodutos, eletrocalha, dutos e equipamentos) e encaixe na parede |

@@ -30,6 +30,10 @@ export interface MepRunKind {
   diameter: number
   /** Default height above the floor, m */
   height: number
+  /** How it looks: corrugated conduit, rigid pipe with couplings, open tray, rectangular duct… */
+  look: 'corrugado' | 'rigido' | 'tubo' | 'calha' | 'meia_cana' | 'duto' | 'isolado' | 'cabo'
+  /** Market colour (yellow conduíte, brown PVC, green PPR, red fire main…) */
+  color: string
 }
 
 export interface MepSystem {
@@ -41,8 +45,41 @@ export interface MepSystem {
   runs: MepRunKind[]
 }
 
+/** Market look of each run kind */
+const LOOKS: Record<string, Pick<MepRunKind, 'look' | 'color'>> = {
+  eletroduto_20: { look: 'corrugado', color: '#f2c218' },
+  eletroduto_25: { look: 'corrugado', color: '#f08a1c' },
+  eletroduto_32: { look: 'rigido', color: '#3f3f46' },
+  eletrocalha: { look: 'calha', color: '#b9bec5' },
+  pvc_25: { look: 'rigido', color: '#8a5a2b' },
+  pvc_32: { look: 'rigido', color: '#8a5a2b' },
+  pvc_50: { look: 'rigido', color: '#8a5a2b' },
+  ppr_25: { look: 'rigido', color: '#3d9a50' },
+  esgoto_40: { look: 'rigido', color: '#f1f1f1' },
+  esgoto_50: { look: 'rigido', color: '#f1f1f1' },
+  esgoto_100: { look: 'rigido', color: '#f1f1f1' },
+  ventilacao_50: { look: 'rigido', color: '#f1f1f1' },
+  condutor_75: { look: 'rigido', color: '#e8e8e8' },
+  condutor_100: { look: 'rigido', color: '#e8e8e8' },
+  calha: { look: 'meia_cana', color: '#b9bec5' },
+  frigorigena: { look: 'isolado', color: '#1f1f1f' },
+  dreno: { look: 'tubo', color: '#f4f4f4' },
+  duto: { look: 'duto', color: '#c3c8ce' },
+  cftv_utp: { look: 'rigido', color: '#9ca3af' },
+  aco_65: { look: 'rigido', color: '#c41e1e' },
+  aco_25: { look: 'rigido', color: '#c41e1e' },
+  alarme_cabo: { look: 'rigido', color: '#d94b4b' },
+  cabo_som: { look: 'rigido', color: '#9ca3af' },
+  utp: { look: 'rigido', color: '#9ca3af' },
+  cobre_35: { look: 'cabo', color: '#b87333' },
+  cobre_50: { look: 'cabo', color: '#b87333' },
+  cobre_15: { look: 'tubo', color: '#c27a3e' },
+  cobre_22: { look: 'tubo', color: '#c27a3e' },
+  cabo_alarme: { look: 'rigido', color: '#9ca3af' },
+}
+
 const P = (id: string, label: string, price: number, hours: number, height: number, shape: MepPointKind['shape'] = 'caixa'): MepPointKind => ({ id, label, price, hours, height, shape })
-const R = (id: string, label: string, price: number, hours: number, diameter: number, height: number): MepRunKind => ({ id, label, price, hours, diameter, height })
+const R = (id: string, label: string, price: number, hours: number, diameter: number, height: number): MepRunKind => ({ id, label, price, hours, diameter, height, ...(LOOKS[id] ?? { look: 'tubo', color: '#9ca3af' }) })
 
 export const MEP_SYSTEMS = {
   eletrica: {
