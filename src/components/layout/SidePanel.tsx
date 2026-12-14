@@ -29,7 +29,7 @@ import { ColumnsBatchCard, ConnectionsCard } from '@/components/layout/Connectio
 import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
 import { faceLayers } from '@/modules/finishes'
 import { WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
-import { beamMeasures } from '@/modules/structure/beam'
+import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
@@ -233,6 +233,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
       {element.type === 'column' && <ColumnFinishes column={element} elements={elements} />}
       {element.type === 'wall' && <WallFinishes wall={element} elements={elements} />}
+      {element.type === 'beam' && <BeamFinishes beam={element} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -494,6 +495,21 @@ function ColumnFinishes({ column, elements }: { column: ElementRecord; elements:
       totalArea={m.finishArea}
       note="No 3D cada camada é uma casca na face, na sua cor. Massa + pintura inclui o lixamento; sem reboco, a pintura é acrílica direto no concreto, com selador."
       faceHint="Faces numeradas como na planta: 1 em cima, 2 à direita, 3 embaixo, 4 à esquerda (aparecem no desenho com o pilar selecionado)."
+    />
+  )
+}
+
+function BeamFinishes({ beam }: { beam: ElementRecord }) {
+  const m = beamMeasures(beam)
+  return (
+    <FinishesEditor
+      element={beam}
+      all={m.finishes}
+      faces={BEAM_FACES.map((f) => ({ id: f.id, label: f.label, area: m.faces.find((x) => x.id === f.id)?.area ?? 0 }))}
+      coatColor={m.finishColor}
+      totalArea={m.finishArea}
+      note="Nas duas laterais e no fundo (o topo fica sob a laje e as pontas entram nos pilares). Sem reboco, a pintura é acrílica direto no concreto, com selador."
+      faceHint="As laterais A e B e o fundo aparecem marcados no desenho com a viga selecionada."
     />
   )
 }
@@ -892,6 +908,7 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Concreto', value: `${formatNumber(m.concrete, 3)} m³` },
       { label: 'Forma', value: formatArea(m.form) },
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
+      ...(m.finishArea > 0 ? [{ label: 'Revestimento', value: formatArea(m.finishArea) }] : []),
     ]
   }
   if (element.type === 'site') {

@@ -217,10 +217,11 @@ export function FinishSlab({
  * (±1 on x or z of the local frame), starting at distance `offset` from the center.
  * `span` is the face width along it, `height` its height and `yCenter` its middle.
  * Each slab also covers its own thickness at the corners, so faces meet without gaps.
+ * axis 'y' is a horizontal face (a beam's bottom): `span` runs along x and `height` along z.
  */
 export function faceSlabs(
   layers: ColumnFinish[],
-  axis: 'x' | 'z',
+  axis: 'x' | 'y' | 'z',
   sign: 1 | -1,
   offset: number,
   span: number,
@@ -235,8 +236,10 @@ export function faceSlabs(
     const d = sign * (offset + grow + t / 2)
     grow += t
     const width = wrap ? span + 2 * grow : span
-    const position: [number, number, number] = axis === 'x' ? [d, yCenter, along] : [along, yCenter, d]
-    const size: [number, number, number] = axis === 'x' ? [t, height, width] : [width, height, t]
+    const position: [number, number, number] =
+      axis === 'x' ? [d, yCenter, along] : axis === 'y' ? [0, yCenter + d, along] : [along, yCenter, d]
+    const size: [number, number, number] =
+      axis === 'x' ? [t, height, width] : axis === 'y' ? [width, t, height] : [width, height, t]
     return { layer, position, size }
   })
 }

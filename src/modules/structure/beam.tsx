@@ -1,13 +1,24 @@
 import { memo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
-import { compactLines } from '@/engine/quantify'
+import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { wallCenter, wallLength, wallYaw } from '@/geometry/wall'
 import { defaultPlacement } from '@/utils/levels'
 import { elementClick, SelectionEdges } from '@/modules/shared'
-import { lookField, SurfaceMaterial } from '@/modules/appearance'
+import { lookField, showsColor, SurfaceMaterial } from '@/modules/appearance'
+import {
+  COLORED_FINISHES,
+  DEFAULT_FINISH_COLOR,
+  faceLayers,
+  faceSlabs,
+  FinishSlab,
+  finishColor,
+  finishServiceTotals,
+  normalizeFinishes,
+} from '@/modules/finishes'
+import { FaceTags } from '@/modules/faceTags'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import {
   CODES,
@@ -38,14 +49,35 @@ export function getBeamProps(el: ElementRecord): BeamProps {
   }
 }
 
+/**
+ * Faces of a beam that can be revestidas: the two sides (A and B, tagged in 3D when selected)
+ * and the bottom. The top is under the slab and the ends go into the columns.
+ */
+export const BEAM_FACES = [
+  { id: 'a', label: 'A', axis: 'x', sign: 1 },
+  { id: 'b', label: 'B', axis: 'x', sign: -1 },
+  { id: 'fundo', label: 'Fundo', axis: 'y', sign: -1 },
+] as const
+
 export function beamMeasures(el: ElementRecord) {
   const b = getBeamProps(el)
   const length = wallLength(b.start, b.end)
   const concrete = b.width * b.height * length
+  const all = normalizeFinishes(el.props.finishes)
+  const faces = BEAM_FACES.map((f) => ({
+    id: f.id as string,
+    label: f.id === 'fundo' ? 'fundo' : `lateral ${f.label}`,
+    area: (f.axis === 'y' ? b.width : b.height) * length,
+    layers: faceLayers(el, f.id, all),
+  }))
   return {
     ...b,
     length,
     concrete,
+    finishes: all,
+    finishColor: String(el.props.finishColor ?? DEFAULT_FINISH_COLOR),
+    faces,
+    finishArea: faces.reduce((sum, f) => sum + (f.layers.length ? f.area : 0), 0),
     // Bottom + two sides
     form: (b.width + 2 * b.height) * length,
     steel: concrete * b.steelRate,
@@ -59,17 +91,55 @@ function BeamMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const length = wallLength(b.start, b.end)
   if (length < 0.01) return null
   const center = wallCenter(b.start, b.end)
+  const all = normalizeFinishes(element.props.finishes)
+  const coat = String(element.props.finishColor ?? DEFAULT_FINISH_COLOR)
+  const highlight = showsColor(element, 'material') ? b.color : null
+  const slabs = BEAM_FACES.flatMap((face) =>
+    faceSlabs(
+      faceLayers(element, face.id, all),
+      face.axis,
+      face.sign,
+      face.axis === 'y' ? b.height / 2 : b.width / 2,
+      face.axis === 'y' ? b.width : length,
+      face.axis === 'y' ? length : b.height,
+      0,
+      0,
+      face.axis === 'y',
+    ).map((s, i, list) => ({ ...s, key: `${face.id}-${s.layer.id}`, outer: i === list.length - 1 })),
+  )
   return (
-    <mesh
+    <group
       position={[center[0], top - b.height / 2, center[2]]}
       rotation={[0, wallYaw(b.start, b.end), 0]}
       onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
-      <boxGeometry args={[b.width, b.height, length]} />
-      <SurfaceMaterial kind="concreto" element={element} color={b.color} roughness={0.85} ghost={ghost} />
-      {selected && <SelectionEdges />}
-    </mesh>
+      <mesh>
+        <boxGeometry args={[b.width, b.height, length]} />
+        <SurfaceMaterial kind="concreto" element={element} color={b.color} roughness={0.85} ghost={ghost} />
+        {selected && <SelectionEdges />}
+      </mesh>
+      {slabs.map((s) => (
+        <FinishSlab
+          key={s.key}
+          layer={s.layer}
+          color={highlight ?? finishColor(s.layer, coat)}
+          position={s.position}
+          size={s.size}
+          ghost={ghost}
+          selected={selected && s.outer}
+        />
+      ))}
+      {selected && !ghost && (
+        <FaceTags
+          faces={[
+            { label: 'A', position: [b.width / 2 + 0.15, 0, 0] },
+            { label: 'B', position: [-b.width / 2 - 0.15, 0, 0] },
+            { label: 'Fundo', position: [0, -b.height / 2 - 0.12, 0] },
+          ]}
+        />
+      )}
+    </group>
   )
 }
 
@@ -105,9 +175,16 @@ export const beamModule: ElementModule = {
   },
   quantify: (el, ctx) => {
     const m = beamMeasures(el)
-    return compactLines(
-      reinforcedConcreteLines(ctx, el, 'viga', m.concrete, { code: CODES.formFrame, area: m.form }, m.steelRate),
-    )
+    const f = (n: number) => n.toFixed(2).replace('.', ',')
+    return compactLines([
+      ...reinforcedConcreteLines(ctx, el, 'viga', m.concrete, { code: CODES.formFrame, area: m.form }, m.steelRate),
+      ...finishServiceTotals(m.faces).map((svc) =>
+        because(
+          lineFromCatalog(ctx.catalog, svc.code, svc.qty, 'viga', el.id, el.type),
+          `${svc.what}: ${f(svc.qty)} m² (${svc.parts.join(' + ')})`,
+        ),
+      ),
+    ])
   },
   propertiesSchema: [
     lookField,
@@ -115,6 +192,12 @@ export const beamModule: ElementModule = {
     { key: 'height', label: 'Altura h', type: 'number', unit: 'm', min: 0.2, max: 1.5, step: 0.05 },
     steelRateField(95),
     { key: 'color', label: 'Cor', type: 'color' },
+    {
+      key: 'finishColor',
+      label: 'Cor do acabamento (pintura, textura, porcelanato)',
+      type: 'color',
+      showIf: (el) => beamMeasures(el).faces.some((f) => f.layers.some((l) => COLORED_FINISHES.includes(l))),
+    },
   ],
   tools: [
     {
