@@ -340,6 +340,20 @@ export const COMPOSICOES: Composicao[] = [
     items: [c('MO.002', 3.5)],
   },
   {
+    code: '03.001.002',
+    description: 'Escavação manual em campo aberto, até 1,5 m de profundidade',
+    origin: ORIGIN,
+    unit: 'm³',
+    items: [c('MO.002', 3.0)],
+  },
+  {
+    code: '03.001.030',
+    description: 'Escavação mecanizada em campo aberto com retroescavadeira',
+    origin: ORIGIN,
+    unit: 'm³',
+    items: [c('EQ.005', 0.04), c('MO.002', 0.1)],
+  },
+  {
     code: '03.001.010',
     description: 'Reaterro manual compactado em camadas',
     origin: ORIGIN,
@@ -584,6 +598,7 @@ export const PACKAGE_LABELS: Record<PackageId, string> = {
 /** Budget categories: label, package and display order */
 export const CATEGORIES: { id: string; label: string; pkg: PackageId }[] = [
   { id: 'preliminares', label: 'Serviços preliminares', pkg: 'terreno' },
+  { id: 'movimento_terra', label: 'Movimento de terra', pkg: 'terreno' },
   { id: 'fundação', label: 'Fundações', pkg: 'estrutural' },
   { id: 'estaca', label: 'Estacas', pkg: 'estrutural' },
   { id: 'pilar', label: 'Pilares', pkg: 'estrutural' },

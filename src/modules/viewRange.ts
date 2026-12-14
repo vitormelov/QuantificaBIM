@@ -100,6 +100,8 @@ export function verticalExtent(el: ElementRecord, levels: Level[]): [number, num
       const h = y + n(p.height, 2.7)
       return [h, h]
     }
+    case 'excavation':
+      return [y - n(p.depth, 1), y]
     case 'floor':
     case 'site':
       return [y - 0.05, y]

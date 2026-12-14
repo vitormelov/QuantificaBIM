@@ -142,6 +142,23 @@ export function IconSitePoly(props: IconProps) {
   )
 }
 
+export function IconExcavation(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 8h4l2 9h6l2-9h4" />
+      <path d="M9 17l1.5-4M12 17v-4M15 17l-1.5-4" strokeDasharray="1.5 1.5" />
+    </svg>
+  )
+}
+
+export function IconExcavationPoly(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 8h4l2 9h6l2-9h4" strokeDasharray="3 2" />
+    </svg>
+  )
+}
+
 export function IconMeasure(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -217,6 +234,8 @@ const MAP = {
   slab: IconSlab,
   site: IconSite,
   'site-poly': IconSitePoly,
+  excavation: IconExcavation,
+  'excavation-poly': IconExcavationPoly,
 } as const
 
 export function ToolIcon({ name, className = '' }: { name: string; className?: string }) {

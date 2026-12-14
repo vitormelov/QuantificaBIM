@@ -21,6 +21,8 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
     { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'site.rect', label: 'Terreno', icon: 'site' },
     { id: 'site.draw', label: 'Irregular', icon: 'site-poly' },
+    { id: 'excavation.rect', label: 'Escavação', icon: 'excavation' },
+    { id: 'excavation.draw', label: 'Escav. irreg.', icon: 'excavation-poly' },
     { id: 'measure', label: 'Medir', icon: 'measure' },
     { id: 'delete', label: 'Apagar', icon: 'delete' },
   ],

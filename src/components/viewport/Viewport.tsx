@@ -1054,6 +1054,14 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do terreno'
           : 'Clique no canto oposto do terreno · Tab digita largura e profundidade · Esc cancela'
+      case 'excavation.rect':
+        return draftVertices.length === 0
+          ? 'Escavação: clique no primeiro canto da área a escavar'
+          : 'Clique no canto oposto · Tab digita largura e profundidade da área · a profundidade da escavação fica no painel · Esc cancela'
+      case 'excavation.draw':
+        return draftVertices.length === 0
+          ? 'Escavação: clique nos cantos da área a escavar. Feche no primeiro ponto.'
+          : `${draftVertices.length} vértices — clique no início para fechar · Tab digita o comprimento · Esc cancela`
       case 'site.draw':
         return draftVertices.length === 0
           ? 'Clique nos cantos do terreno. Feche no primeiro ponto.'

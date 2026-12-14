@@ -30,6 +30,7 @@ import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FI
 import { faceLayers } from '@/modules/finishes'
 import { WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
 import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
+import { excavationMeasures } from '@/modules/site/excavation'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
@@ -792,7 +793,8 @@ function QuickStart() {
       {pkg === 'terreno' ? (
         <p>
           <b>Terreno (2)</b>: dois cliques nos cantos do lote. O orçamento passa a incluir limpeza,
-          tapume, placa de obra e ligações provisórias — veja na aba Custo do terreno.
+          tapume, placa de obra e ligações provisórias — veja na aba Custo do terreno.{' '}
+          <b>Escavação</b>: desenhe a área a escavar e escolha a profundidade no painel.
         </p>
       ) : pkg === 'completo' ? (
         <p>
@@ -909,6 +911,18 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Forma', value: formatArea(m.form) },
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
       ...(m.finishArea > 0 ? [{ label: 'Revestimento', value: formatArea(m.finishArea) }] : []),
+    ]
+  }
+  if (element.type === 'excavation') {
+    const m = excavationMeasures(element)
+    return [
+      { label: 'Área do fundo', value: formatArea(m.bottomArea) },
+      ...(m.slope > 0 ? [{ label: 'Área no topo (com talude)', value: formatArea(m.topArea) }] : []),
+      { label: 'Profundidade', value: formatLength(m.depth) },
+      { label: 'Volume escavado', value: `${formatNumber(m.volume, 2)} m³` },
+      ...(m.destination === 'bota_fora'
+        ? [{ label: `Bota-fora (+${formatNumber(m.swell, 0)}% empolamento)`, value: `${formatNumber(m.looseVolume, 2)} m³` }]
+        : []),
     ]
   }
   if (element.type === 'site') {

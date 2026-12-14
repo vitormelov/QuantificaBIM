@@ -9,6 +9,7 @@ import { beamModule } from '@/modules/structure/beam'
 import { slabModule } from '@/modules/structure/slab'
 import { pileModule } from '@/modules/structure/pile'
 import { siteModule } from '@/modules/site'
+import { excavationModule } from '@/modules/site/excavation'
 import { registerBudgetRules } from '@/modules/rules'
 import { copyRevitTool, copyTool, moveRevitTool } from '@/modules/copy'
 import { alignTool } from '@/modules/align'
@@ -137,6 +138,7 @@ export function registerAllModules() {
   registry.register(slabModule)
   registry.register(pileModule)
   registry.register(siteModule)
+  registry.register(excavationModule)
   registerBudgetRules()
   for (const tool of builtinTools) {
     registry.registerTool(tool)

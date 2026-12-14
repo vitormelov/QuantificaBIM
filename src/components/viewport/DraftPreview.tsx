@@ -8,8 +8,8 @@ import { DIM_FIELDS, dimKind, typedPoint, useDimInput } from '@/modules/dimInput
 
 const noRaycast = () => null
 const ACCENT = '#2563eb'
-const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw'])
-const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'wall.draw', 'beam.draw'])
+const POLYGON_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw'])
+const CHAIN_TOOLS = new Set(['floor.draw', 'slab.draw', 'site.draw', 'excavation.draw', 'wall.draw', 'beam.draw'])
 
 function DimLabel({
   at,
@@ -92,7 +92,7 @@ export function DraftPreview() {
         ? lastDraft
         : null
 
-  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' ? draftVertices[0] : undefined
+  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' || activeToolId === 'excavation.rect' ? draftVertices[0] : undefined
   const roomRect = roomCorner && snapCursor ? rectangleFromCorners(roomCorner, snapCursor) : null
 
   return (
