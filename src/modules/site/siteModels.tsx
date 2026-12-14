@@ -1,0 +1,351 @@
+import { useMemo } from 'react'
+import * as THREE from 'three'
+import { Mat, Rod, Wheel } from '@/modules/site/vehicles'
+
+/*
+ * Detailed canteiro models: containers (corrugated walls, steel frame, cargo doors,
+ * windows, door, air conditioner) and the centrais (telheiro with a gable roof, betoneira,
+ * serra de bancada, bancada de armação). Purely visual: the element's own floor/box takes
+ * the click, so everything here ignores the pointer.
+ */
+
+const noRaycast = () => null
+type V3 = [number, number, number]
+
+function Box({ p, s, color, ghost, metal = 0, rough = 0.8, r }: { p: V3; s: V3; color: string; ghost?: boolean; metal?: number; rough?: number; r?: V3 }) {
+  return (
+    <mesh position={p} rotation={r} raycast={noRaycast}>
+      <boxGeometry args={s} />
+      <Mat color={color} ghost={ghost} metal={metal} rough={rough} />
+    </mesh>
+  )
+}
+
+const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString()
+
+// ---------------------------------------------------------------- container
+
+export type ContainerUse = 'escritorio' | 'banheiro' | 'almoxarifado' | 'refeitorio'
+
+/** A shipping-container module, length along X, standing on sleepers. y = 0 is the floor. */
+export function ContainerModel({ length: L, depth: D, height: H, color, use, ghost }: { length: number; depth: number; height: number; color: string; use: ContainerUse; ghost?: boolean }) {
+  const frame = shade(color, 0.62)
+  const rib = shade(color, 0.85)
+  const y0 = 0.1 // sleepers
+  const h = H - y0
+  const ribs = Math.floor((L - 0.4) / 0.3)
+  const endRibs = Math.floor((D - 0.4) / 0.3)
+  const front = D / 2 + 0.03
+  const people = use !== 'almoxarifado'
+  const windows = use === 'escritorio' || use === 'refeitorio' ? Math.max(1, Math.floor(L / 3.5)) : 0
+  return (
+    <group>
+      {/* dormentes */}
+      {[-1, 1].map((s) => (
+        <Box key={s} p={[(s * L) / 3, y0 / 2, 0]} s={[0.2, y0, D + 0.3]} color="#6b4a2b" ghost={ghost} />
+      ))}
+      {/* corpo */}
+      <Box p={[0, y0 + h / 2, 0]} s={[L - 0.1, h - 0.1, D - 0.06]} color={color} ghost={ghost} metal={0.3} rough={0.55} />
+      {/* frisos (chapa corrugada) nos lados compridos e no fundo */}
+      {!ghost &&
+        Array.from({ length: ribs }, (_, i) => -L / 2 + 0.35 + i * 0.3).flatMap((x) =>
+          [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, y0 + h / 2, (s * (D - 0.02)) / 2]} s={[0.13, h - 0.32, 0.04]} color={rib} metal={0.3} rough={0.55} />),
+        )}
+      {!ghost &&
+        Array.from({ length: endRibs }, (_, i) => -D / 2 + 0.35 + i * 0.3).map((z) => (
+          <Box key={z} p={[-(L - 0.02) / 2, y0 + h / 2, z]} s={[0.04, h - 0.32, 0.13]} color={rib} metal={0.3} rough={0.55} />
+        ))}
+      {/* estrutura: colunas de canto e longarinas */}
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[(sx * (L - 0.16)) / 2, y0 + h / 2, (sz * (D - 0.16)) / 2]} s={[0.17, h, 0.17]} color={frame} ghost={ghost} metal={0.4} rough={0.5} />),
+      )}
+      {[y0 + 0.08, y0 + h - 0.08].flatMap((y) => [
+        ...[-1, 1].map((sz) => <Box key={`l${y}${sz}`} p={[0, y, (sz * (D - 0.12)) / 2]} s={[L, 0.16, 0.12]} color={frame} ghost={ghost} metal={0.4} rough={0.5} />),
+        ...[-1, 1].map((sx) => <Box key={`e${y}${sx}`} p={[(sx * (L - 0.12)) / 2, y, 0]} s={[0.12, 0.16, D]} color={frame} ghost={ghost} metal={0.4} rough={0.5} />),
+      ])}
+      {/* portas de carga na ponta +X: duas folhas com 4 barras de travamento */}
+      <Box p={[L / 2 + 0.005, y0 + h / 2, 0]} s={[0.02, h - 0.3, 0.015]} color={frame} ghost={ghost} />
+      {[-0.36, -0.12, 0.12, 0.36].map((f) => (
+        <group key={f}>
+          <Rod a={[L / 2 + 0.04, y0 + 0.25, f * D]} b={[L / 2 + 0.04, y0 + h - 0.25, f * D]} r={0.02} color="#9ca3af" ghost={ghost} metal={0.8} />
+          <Box p={[L / 2 + 0.07, y0 + h * 0.45, f * D + 0.06]} s={[0.03, 0.04, 0.14]} color="#9ca3af" ghost={ghost} metal={0.8} />
+        </group>
+      ))}
+      {/* porta de pessoas na lateral */}
+      {people && (
+        <group position={[L / 2 - 1.1, y0, front]}>
+          <Box p={[0, 1.07, 0]} s={[0.96, 2.14, 0.03]} color="#f8fafc" ghost={ghost} rough={0.5} />
+          <Box p={[0, 1.07, 0.005]} s={[0.84, 2.02, 0.03]} color="#e2e8f0" ghost={ghost} rough={0.5} />
+          <Box p={[0.32, 1.05, 0.03]} s={[0.12, 0.03, 0.04]} color="#475569" ghost={ghost} metal={0.8} />
+          {/* degrau */}
+          <Box p={[0, -0.05, 0.3]} s={[1, 0.08, 0.5]} color="#78716c" ghost={ghost} metal={0.5} />
+        </group>
+      )}
+      {/* janelas com grade e ar-condicionado */}
+      {Array.from({ length: windows }, (_, i) => {
+        const x = -L / 2 + 1 + i * 3.2
+        if (x > L / 2 - 2) return null
+        return (
+          <group key={i} position={[x, y0 + 1.5, front]}>
+            <Box p={[0, 0, 0]} s={[1.1, 1, 0.03]} color="#f8fafc" ghost={ghost} />
+            <Box p={[0, 0, 0.01]} s={[0.98, 0.88, 0.03]} color="#1e3a5f" ghost={ghost} metal={0.2} rough={0.1} />
+            {[-0.3, -0.1, 0.1, 0.3].map((gx) => (
+              <Box key={gx} p={[gx, 0, 0.035]} s={[0.02, 0.88, 0.02]} color="#cbd5e1" ghost={ghost} metal={0.6} />
+            ))}
+            {i === 0 && (
+              <group position={[0, 0.72, 0.12]}>
+                <Box p={[0, 0, 0]} s={[0.8, 0.28, 0.22]} color="#f1f5f9" ghost={ghost} rough={0.4} />
+                <Box p={[0, -0.08, 0.112]} s={[0.7, 0.04, 0.01]} color="#94a3b8" ghost={ghost} />
+              </group>
+            )}
+          </group>
+        )
+      })}
+      {/* banheiro: basculantes altos e respiro no teto */}
+      {use === 'banheiro' &&
+        [-L / 2 + 0.9, -L / 2 + 2.1].map((x) => (
+          <group key={x} position={[x, y0 + h - 0.5, front]}>
+            <Box p={[0, 0, 0]} s={[0.7, 0.45, 0.03]} color="#f8fafc" ghost={ghost} />
+            <Box p={[0, 0, 0.01]} s={[0.6, 0.35, 0.03]} color="#cbd5e1" ghost={ghost} rough={0.2} />
+          </group>
+        ))}
+      {use === 'banheiro' && <Rod a={[-L / 4, y0 + h, 0]} b={[-L / 4, y0 + h + 0.4, 0]} r={0.05} color="#94a3b8" ghost={ghost} metal={0.6} />}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------- telheiro
+
+/** Open shed: wooden posts and beams, gable roof of fibrocimento (see-through, so the equipment shows in plan). */
+export function Telheiro({ w, d, height: H, ghost }: { w: number; d: number; height: number; ghost?: boolean }) {
+  const wood = '#8b6238'
+  const nx = Math.max(1, Math.ceil(w / 3.5))
+  const xs = Array.from({ length: nx + 1 }, (_, i) => -w / 2 + 0.08 + ((w - 0.16) * i) / nx)
+  const rise = Math.min(0.7, d * 0.12)
+  const half = d / 2 + 0.25
+  const slope = Math.atan2(rise, half)
+  const panel = Math.hypot(half, rise)
+  return (
+    <group>
+      {xs.flatMap((x) => [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, H / 2, (s * (d - 0.16)) / 2]} s={[0.12, H, 0.12]} color={wood} ghost={ghost} />))}
+      {[-1, 1].map((s) => (
+        <Box key={s} p={[0, H - 0.08, (s * (d - 0.16)) / 2]} s={[w, 0.16, 0.08]} color={wood} ghost={ghost} />
+      ))}
+      {/* tesouras */}
+      {xs.map((x) => (
+        <group key={x}>
+          <Box p={[x, H, 0]} s={[0.06, 0.1, d]} color={wood} ghost={ghost} />
+          <Box p={[x, H + rise / 2, 0]} s={[0.06, rise, 0.08]} color={wood} ghost={ghost} />
+          {[-1, 1].map((s) => (
+            <Box key={s} p={[x, H + rise / 2, (s * d) / 4]} s={[0.06, 0.08, Math.hypot(d / 2, rise)]} r={[s * Math.atan2(rise, d / 2), 0, 0]} color={wood} ghost={ghost} />
+          ))}
+        </group>
+      ))}
+      {/* telhas */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, H + rise / 2 + 0.06, (s * half) / 2]} rotation={[s * slope, 0, 0]} raycast={noRaycast}>
+          <boxGeometry args={[w + 0.4, 0.03, panel]} />
+          <meshStandardMaterial color="#a8b0b8" roughness={0.85} transparent opacity={ghost ? 0.1 : 0.42} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {/* cumeeira */}
+      <Box p={[0, H + rise + 0.07, 0]} s={[w + 0.4, 0.05, 0.2]} color="#8b949c" ghost={ghost} />
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------- betoneira
+
+function useDrumGeometry() {
+  return useMemo(() => {
+    const pts = [
+      [0.0, -0.45], [0.32, -0.45], [0.42, -0.3], [0.45, 0.0], [0.4, 0.2], [0.26, 0.42], [0.22, 0.5], [0.2, 0.5],
+    ].map(([r, y]) => new THREE.Vector2(r, y))
+    return new THREE.LatheGeometry(pts, 28)
+  }, [])
+}
+
+export function Betoneira({ ghost }: { ghost?: boolean }) {
+  const drum = useDrumGeometry()
+  const steel = '#475569'
+  return (
+    <group>
+      {/* chassi com rodas */}
+      <Rod a={[-0.45, 0.25, -0.35]} b={[0.1, 0.75, 0]} r={0.035} color={steel} ghost={ghost} />
+      <Rod a={[-0.45, 0.25, 0.35]} b={[0.1, 0.75, 0]} r={0.035} color={steel} ghost={ghost} />
+      <Rod a={[0.6, 0.02, 0]} b={[0.1, 0.75, 0]} r={0.035} color={steel} ghost={ghost} />
+      <Rod a={[-0.45, 0.25, -0.42]} b={[-0.45, 0.25, 0.42]} r={0.03} color={steel} ghost={ghost} />
+      {[-1, 1].map((s) => (
+        <group key={s} position={[-0.45, 0, s * 0.5]}>
+          <Wheel z={0} radius={0.25} width={0.1} ghost={ghost} rim="#f97316" />
+        </group>
+      ))}
+      {/* motor */}
+      <Box p={[0.05, 0.62, 0.32]} s={[0.35, 0.3, 0.25]} color="#334155" ghost={ghost} metal={0.4} />
+      {/* tambor inclinado com cremalheira */}
+      <group position={[0.2, 1.05, 0]} rotation={[0, 0, -0.55]}>
+        <mesh geometry={drum} raycast={noRaycast}>
+          <Mat color="#f97316" ghost={ghost} metal={0.3} rough={0.45} />
+        </mesh>
+        <mesh position={[0, -0.05, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={noRaycast}>
+          <torusGeometry args={[0.46, 0.035, 8, 32]} />
+          <Mat color="#1f2937" ghost={ghost} metal={0.6} />
+        </mesh>
+      </group>
+      {/* volante para virar o tambor */}
+      <mesh position={[0.25, 0.95, -0.45]} rotation={[0, 0, 0]} raycast={noRaycast}>
+        <torusGeometry args={[0.16, 0.015, 6, 20]} />
+        <Mat color="#1f2937" ghost={ghost} metal={0.6} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Pallet of cement bags. */
+export function CementPallet({ ghost }: { ghost?: boolean }) {
+  return (
+    <group>
+      <Box p={[0, 0.06, 0]} s={[1.2, 0.12, 1]} color="#a47c4a" ghost={ghost} />
+      {Array.from({ length: 4 }, (_, layer) =>
+        [-0.3, 0.3].flatMap((x) =>
+          [-0.25, 0.25].map((z) => (
+            <Box
+              key={`${layer}${x}${z}`}
+              p={[layer % 2 ? z : x, 0.19 + layer * 0.13, layer % 2 ? x : z]}
+              s={layer % 2 ? [0.48, 0.12, 0.58] : [0.58, 0.12, 0.48]}
+              color={layer % 2 ? '#e7e5e4' : '#d6d3d1'}
+              ghost={ghost}
+              rough={0.95}
+            />
+          )),
+        ),
+      )}
+    </group>
+  )
+}
+
+export function WaterDrum({ ghost }: { ghost?: boolean }) {
+  return (
+    <group>
+      <mesh position={[0, 0.45, 0]} raycast={noRaycast}>
+        <cylinderGeometry args={[0.29, 0.29, 0.9, 20]} />
+        <Mat color="#1d4ed8" ghost={ghost} rough={0.5} />
+      </mesh>
+      {[0.25, 0.65].map((y) => (
+        <mesh key={y} position={[0, y, 0]} raycast={noRaycast}>
+          <torusGeometry args={[0.295, 0.015, 6, 20]} />
+          <Mat color="#1e40af" ghost={ghost} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------- bancadas
+
+/** Wooden bench, length along X, top at `top`. */
+function Bench({ length: L, width: W, top, ghost, plate }: { length: number; width: number; top: number; ghost?: boolean; plate?: string }) {
+  const legs = Math.max(2, Math.ceil(L / 1.6) + 1)
+  return (
+    <group>
+      <Box p={[0, top - 0.03, 0]} s={[L, 0.06, W]} color={plate ?? '#b08155'} ghost={ghost} metal={plate ? 0.6 : 0} rough={plate ? 0.4 : 0.85} />
+      {Array.from({ length: legs }, (_, i) => -L / 2 + 0.08 + ((L - 0.16) * i) / (legs - 1)).flatMap((x) =>
+        [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, (top - 0.06) / 2, (s * (W - 0.12)) / 2]} s={[0.08, top - 0.06, 0.08]} color="#7c5a36" ghost={ghost} />),
+      )}
+      <Box p={[0, 0.25, 0]} s={[L - 0.1, 0.04, W - 0.12]} color="#7c5a36" ghost={ghost} />
+    </group>
+  )
+}
+
+/** Central de formas: serra circular de bancada, chapas de compensado e pontaletes. */
+export function FormasSet({ w, d, ghost }: { w: number; d: number; ghost?: boolean }) {
+  const L = Math.min(Math.max(1.6, w - 2.4), 3)
+  return (
+    <group>
+      <group position={[0, 0, -d * 0.12]}>
+        <Bench length={L} width={0.9} top={0.95} ghost={ghost} />
+        {/* disco saindo pela mesa, com coifa vermelha */}
+        <group rotation={[Math.PI / 2, 0, 0]} position={[0, 0.95, 0]}>
+          <mesh raycast={noRaycast}>
+            <cylinderGeometry args={[0.15, 0.15, 0.006, 28]} />
+            <Mat color="#cbd5e1" ghost={ghost} metal={0.9} rough={0.2} />
+          </mesh>
+        </group>
+        <Box p={[0, 1.1, 0]} s={[0.38, 0.12, 0.1]} color="#dc2626" ghost={ghost} />
+        <Box p={[0, 0.6, 0]} s={[0.35, 0.3, 0.3]} color="#334155" ghost={ghost} metal={0.4} />
+        {/* guia */}
+        <Box p={[0, 0.99, 0.25]} s={[L * 0.9, 0.04, 0.03]} color="#64748b" ghost={ghost} metal={0.6} />
+      </group>
+      {/* pilha de chapas de compensado */}
+      <group position={[-w / 2 + 1.3, 0, d / 2 - 0.85]}>
+        <Box p={[0, 0.06, 0]} s={[2.2, 0.12, 1.1]} color="#8b6238" ghost={ghost} />
+        {Array.from({ length: 8 }, (_, i) => (
+          <Box key={i} p={[(i % 3) * 0.015, 0.135 + i * 0.022, (i % 2) * 0.015]} s={[2.2, 0.018, 1.1]} color={i % 2 ? '#d4a373' : '#c99a66'} ghost={ghost} rough={0.9} />
+        ))}
+      </group>
+      {/* pontaletes e sarrafos */}
+      <group position={[w / 2 - 1.3, 0, d / 2 - 0.7]}>
+        {Array.from({ length: 3 }, (_, layer) =>
+          Array.from({ length: 5 - layer }, (_, i) => (
+            <Box key={`${layer}${i}`} p={[0, 0.04 + layer * 0.075, -0.3 + i * 0.08 + layer * 0.04]} s={[2.2, 0.075, 0.075]} color="#b0844f" ghost={ghost} />
+          )),
+        )}
+      </group>
+    </group>
+  )
+}
+
+/** Central de armação: bancada com pinos de dobra, cavaletes com barras e estribos prontos. */
+export function ArmacaoSet({ w, d, ghost }: { w: number; d: number; ghost?: boolean }) {
+  const L = Math.min(w - 0.8, 6)
+  const rebar = '#7c2d12'
+  return (
+    <group>
+      <group position={[0, 0, -d * 0.15]}>
+        <Bench length={L} width={0.8} top={0.95} ghost={ghost} plate="#6b7280" />
+        {/* pinos de dobra e alavanca */}
+        {[0.12, 0.3].map((x) => (
+          <Rod key={x} a={[-L / 2 + 0.4 + x, 0.95, 0]} b={[-L / 2 + 0.4 + x, 1.05, 0]} r={0.018} color="#1f2937" ghost={ghost} metal={0.8} />
+        ))}
+        <Rod a={[-L / 2 + 0.5, 1.03, 0]} b={[-L / 2 + 1.4, 1.03, 0.25]} r={0.015} color="#1f2937" ghost={ghost} metal={0.8} />
+        {/* barras sobre a bancada */}
+        {[-0.2, -0.1, 0.1, 0.2].map((z) => (
+          <Rod key={z} a={[-L / 2 + 0.7, 0.97, z]} b={[L / 2 - 0.1, 0.97, z]} r={0.008} color={rebar} ghost={ghost} metal={0.4} />
+        ))}
+      </group>
+      {/* cavaletes com feixe de vergalhões */}
+      <group position={[0, 0, d / 2 - 0.6]}>
+        {[-L / 2 + 0.3, 0, L / 2 - 0.3].map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            <Rod a={[0, 0, -0.3]} b={[0, 0.6, 0]} r={0.025} color="#8b6238" ghost={ghost} metal={0} />
+            <Rod a={[0, 0, 0.3]} b={[0, 0.6, 0]} r={0.025} color="#8b6238" ghost={ghost} metal={0} />
+          </group>
+        ))}
+        {Array.from({ length: 12 }, (_, i) => (
+          <Rod
+            key={i}
+            a={[-L / 2, 0.62 + Math.floor(i / 6) * 0.025, -0.08 + (i % 6) * 0.03]}
+            b={[L / 2, 0.62 + Math.floor(i / 6) * 0.025, -0.08 + (i % 6) * 0.03]}
+            r={0.01}
+            color={rebar}
+            ghost={ghost}
+            metal={0.4}
+          />
+        ))}
+      </group>
+      {/* pilha de estribos prontos */}
+      <group position={[w / 2 - 0.5, 0, -d / 2 + 0.5]}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <group key={i} position={[0, 0.02 + i * 0.022, 0]} rotation={[0, i * 0.08, 0]}>
+            {[[0, 0.15], [0, -0.15]].map(([x, z], k) => (
+              <Box key={k} p={[x, 0, z]} s={[0.2, 0.01, 0.01]} color={rebar} ghost={ghost} metal={0.4} />
+            ))}
+            {[[0.1, 0], [-0.1, 0]].map(([x, z], k) => (
+              <Box key={`v${k}`} p={[x, 0, z]} s={[0.01, 0.01, 0.3]} color={rebar} ghost={ghost} metal={0.4} />
+            ))}
+          </group>
+        ))}
+      </group>
+    </group>
+  )
+}

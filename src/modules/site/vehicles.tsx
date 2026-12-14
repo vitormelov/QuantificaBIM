@@ -11,7 +11,7 @@ import { ghostMaterial, materialKey } from '@/modules/shared'
 
 const noRaycast = () => null
 
-function Mat({ color, ghost, metal = 0, rough = 0.6, emissive }: { color: string; ghost?: boolean; metal?: number; rough?: number; emissive?: string }) {
+export function Mat({ color, ghost, metal = 0, rough = 0.6, emissive }: { color: string; ghost?: boolean; metal?: number; rough?: number; emissive?: string }) {
   return (
     <meshStandardMaterial
       key={materialKey(ghost)}
@@ -28,7 +28,7 @@ function Mat({ color, ghost, metal = 0, rough = 0.6, emissive }: { color: string
 const up = new THREE.Vector3(0, 1, 0)
 
 /** A round bar from a to b (frames, forks, handlebars). */
-function Rod({ a, b, r, color, ghost, metal = 0.5 }: { a: [number, number, number]; b: [number, number, number]; r: number; color: string; ghost?: boolean; metal?: number }) {
+export function Rod({ a, b, r, color, ghost, metal = 0.5 }: { a: [number, number, number]; b: [number, number, number]; r: number; color: string; ghost?: boolean; metal?: number }) {
   const { pos, quat, len } = useMemo(() => {
     const va = new THREE.Vector3(...a)
     const vb = new THREE.Vector3(...b)
@@ -46,7 +46,7 @@ function Rod({ a, b, r, color, ghost, metal = 0.5 }: { a: [number, number, numbe
 }
 
 /** Tire + rim, standing on the floor, axle along X. */
-function Wheel({ x = 0, z, radius, width, ghost, rim = '#cbd5e1' }: { x?: number; z: number; radius: number; width: number; ghost?: boolean; rim?: string }) {
+export function Wheel({ x = 0, z, radius, width, ghost, rim = '#cbd5e1' }: { x?: number; z: number; radius: number; width: number; ghost?: boolean; rim?: string }) {
   return (
     <group position={[x, radius, z]} rotation={[0, 0, Math.PI / 2]}>
       <mesh raycast={noRaycast}>

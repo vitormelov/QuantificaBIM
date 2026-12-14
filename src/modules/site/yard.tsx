@@ -12,6 +12,7 @@ import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modu
 import { formatNumber } from '@/utils/format'
 import { stickyProps } from '@/modules/sticky'
 import { spotCounts } from '@/modules/site/parking'
+import { ArmacaoSet, Betoneira, CementPallet, FormasSet, Telheiro, WaterDrum } from '@/modules/site/siteModels'
 
 /*
  * Áreas de apoio do canteiro: baias de agregados (brita e areias), centrais de concreto,
@@ -101,7 +102,6 @@ export function yardLabel(el: ElementRecord) {
 
 const WOOD = '#a47c4a'
 const SLAB = '#cbd5e1'
-const ROOF = '#94a3b8'
 
 function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
@@ -159,57 +159,29 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
 
       {central &&
         (() => {
-          top = roofH + 0.1
-          const posts: [number, number][] = [
-            [-w / 2 + 0.1, -d / 2 + 0.1],
-            [w / 2 - 0.1, -d / 2 + 0.1],
-            [-w / 2 + 0.1, d / 2 - 0.1],
-            [w / 2 - 0.1, d / 2 - 0.1],
-          ]
+          top = roofH + 0.8
           return (
             <>
-              {posts.map(([px, pz], i) => (
-                <mesh key={i} position={[px, roofH / 2, pz]} raycast={noRaycast}>
-                  <boxGeometry args={[0.1, roofH, 0.1]} />
-                  {mat(WOOD)}
-                </mesh>
-              ))}
-              {/* telhado: see-through, so the equipment shows in plan */}
-              <mesh position={[0, roofH + 0.03, 0]} raycast={noRaycast}>
-                <boxGeometry args={[w + 0.3, 0.05, d + 0.3]} />
-                <meshStandardMaterial color={ROOF} transparent opacity={ghost ? 0.1 : 0.35} depthWrite={false} roughness={0.8} />
-              </mesh>
+              <Telheiro w={w} d={d} height={roofH} ghost={ghost} />
               {m.kind === 'central_concreto' && (
                 <group position={[0, 0.08, 0]}>
-                  <mesh position={[0, 0.45, 0]} raycast={noRaycast}>
-                    <boxGeometry args={[0.9, 0.9, 0.7]} />
-                    {mat('#475569')}
-                  </mesh>
-                  <mesh position={[0, 1.25, 0]} rotation={[0, 0, 0.6]} raycast={noRaycast}>
-                    <cylinderGeometry args={[0.35, 0.55, 1, 24]} />
-                    {mat('#f97316')}
-                  </mesh>
+                  <Betoneira ghost={ghost} />
+                  <group position={[-w / 2 + 0.85, 0, d / 2 - 0.75]}>
+                    <CementPallet ghost={ghost} />
+                  </group>
+                  <group position={[w / 2 - 0.5, 0, -d / 2 + 0.5]}>
+                    <WaterDrum ghost={ghost} />
+                  </group>
                 </group>
               )}
-              {(m.kind === 'central_forma' || m.kind === 'central_armacao') && (
+              {m.kind === 'central_forma' && (
                 <group position={[0, 0.08, 0]}>
-                  <mesh position={[0, 0.45, 0]} raycast={noRaycast}>
-                    <boxGeometry args={[Math.min(w - 0.6, m.kind === 'central_armacao' ? 6 : 2.4), 0.9, 0.9]} />
-                    {mat(WOOD)}
-                  </mesh>
-                  {m.kind === 'central_forma' ? (
-                    <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={noRaycast}>
-                      <cylinderGeometry args={[0.18, 0.18, 0.02, 24]} />
-                      {mat('#64748b', { metalness: 0.6 })}
-                    </mesh>
-                  ) : (
-                    [-0.25, 0, 0.25].map((o) => (
-                      <mesh key={o} position={[0, 0.93, o]} rotation={[0, 0, Math.PI / 2]} raycast={noRaycast}>
-                        <cylinderGeometry args={[0.012, 0.012, Math.min(w - 0.8, 5.8), 8]} />
-                        {mat('#7c2d12', { metalness: 0.4 })}
-                      </mesh>
-                    ))
-                  )}
+                  <FormasSet w={w} d={d} ghost={ghost} />
+                </group>
+              )}
+              {m.kind === 'central_armacao' && (
+                <group position={[0, 0.08, 0]}>
+                  <ArmacaoSet w={w} d={d} ghost={ghost} />
                 </group>
               )}
             </>

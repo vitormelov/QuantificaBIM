@@ -188,6 +188,7 @@ Os preços são valores de referência do catálogo de teste.
 | Bicicletas e paraciclo, em 3D | [bicicletas](imagens/2026-12-14-bicicletas-3d.png) |
 | Tapume livre, portão e árvores (retirar/manter) em 3D | [tapume e árvores](imagens/2026-12-14-tapume-livre-e-arvores-3d.jpg) |
 | Tapume livre e portão na planta | [planta](imagens/2026-12-14-tapume-livre-planta.jpg) |
+| Containers e centrais detalhados, em 3D | [containers e centrais](imagens/2026-12-14-containers-e-centrais-3d.jpg) |
 
 ---
 
@@ -328,3 +329,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Vagas arrastáveis, sem sobreposição |
 | 14/12/2026 | Carros, motos e bicicletas detalhados em 3D |
 | 14/12/2026 | Tapume desenhado à parte; preparação do terreno (limpeza, raspagem, árvores) |
+| 14/12/2026 | Containers e centrais detalhados em 3D |

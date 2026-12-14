@@ -14,6 +14,7 @@ import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdg
 import { formatNumber } from '@/utils/format'
 import { chainClick, nextIndex, polygonClick } from '@/modules/drawing'
 import { stickyProps } from '@/modules/sticky'
+import { ContainerModel } from '@/modules/site/siteModels'
 
 /*
  * Canteiro de obras: the temporary buildings (refeitório, banheiros, escritório,
@@ -41,6 +42,14 @@ const CONTAINERS = {
   container40: { label: "Container 40'", width: 12.19, depth: 2.44 },
 } as const
 type Construction = 'madeira' | keyof typeof CONTAINERS
+
+/** Container paint by use (real containers are not pastel) */
+const CONTAINER_COLORS: Record<FacilityKind, string> = {
+  escritorio: '#e2e8f0',
+  banheiro: '#7fb2e5',
+  almoxarifado: '#a3412a',
+  refeitorio: '#e8c25a',
+}
 
 /** Monthly rental of each container, by use and size */
 const CONTAINER_CODES: Record<FacilityKind, Record<keyof typeof CONTAINERS, string>> = {
@@ -81,7 +90,8 @@ export function getFacilityProps(el: ElementRecord) {
     sz: turned ? width : depth,
     height: box ? 2.59 : 2.8,
     months: Math.max(1, Math.round(Number(p.months ?? 12))),
-    color: String(p.color ?? preset.color),
+    // A container left with the use's highlight color is painted like a real one.
+    color: box && (p.color == null || p.color === preset.color) ? CONTAINER_COLORS[kind] : String(p.color ?? preset.color),
     area: width * depth,
   }
 }
@@ -102,33 +112,32 @@ function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps
       onClick={elementClick(element.id, onSelect, ghost)}
       userData={{ elementId: element.id }}
     >
-      <mesh position={[0, m.height / 2, 0]}>
-        <boxGeometry args={[m.sx, m.height, m.sz]} />
-        <meshStandardMaterial key={materialKey(ghost)} color={m.color} roughness={m.container ? 0.5 : 0.9} metalness={m.container ? 0.3 : 0} {...ghostMaterial(ghost)} />
-        {!ghost && <Edges color={m.container ? '#334155' : '#78716c'} />}
-        {selected && <SelectionEdges />}
-      </mesh>
-      {/* Barracão: roof sheet with a small overhang. Container: corrugation ribs on the long sides. */}
-      {!m.container ? (
-        <mesh position={[0, m.height + 0.03, 0]} raycast={noRaycast}>
-          <boxGeometry args={[m.sx + 0.3, 0.06, m.sz + 0.3]} />
-          <meshStandardMaterial key={materialKey(ghost)} color={roofColor(m.color)} roughness={0.8} {...ghostMaterial(ghost)} />
-        </mesh>
+      {m.container ? (
+        <>
+          {/* invisible box: takes the click and the selection outline */}
+          <mesh position={[0, m.height / 2, 0]}>
+            <boxGeometry args={[m.sx, m.height, m.sz]} />
+            <meshBasicMaterial visible={false} />
+            {selected && <SelectionEdges />}
+          </mesh>
+          <group rotation={[0, m.turned ? Math.PI / 2 : 0, 0]}>
+            <ContainerModel length={m.width} depth={m.depth} height={m.height} color={m.color} use={m.kind} ghost={ghost} />
+          </group>
+        </>
       ) : (
-        !ghost &&
-        Array.from({ length: Math.floor((m.turned ? m.sz : m.sx) / 0.3) }, (_, i) => {
-          const along = -((m.turned ? m.sz : m.sx) / 2) + 0.15 + i * 0.3
-          return [1, -1].map((s) => (
-            <mesh
-              key={`${i}-${s}`}
-              position={m.turned ? [s * (m.sx / 2 + 0.01), m.height / 2, along] : [along, m.height / 2, s * (m.sz / 2 + 0.01)]}
-              raycast={noRaycast}
-            >
-              <boxGeometry args={m.turned ? [0.02, m.height * 0.9, 0.06] : [0.06, m.height * 0.9, 0.02]} />
-              <meshStandardMaterial color={m.color} roughness={0.5} metalness={0.3} />
-            </mesh>
-          ))
-        })
+        <>
+          <mesh position={[0, m.height / 2, 0]}>
+            <boxGeometry args={[m.sx, m.height, m.sz]} />
+            <meshStandardMaterial key={materialKey(ghost)} color={m.color} roughness={0.9} {...ghostMaterial(ghost)} />
+            {!ghost && <Edges color="#78716c" />}
+            {selected && <SelectionEdges />}
+          </mesh>
+          {/* Barracão: roof sheet with a small overhang */}
+          <mesh position={[0, m.height + 0.03, 0]} raycast={noRaycast}>
+            <boxGeometry args={[m.sx + 0.3, 0.06, m.sz + 0.3]} />
+            <meshStandardMaterial key={materialKey(ghost)} color={roofColor(m.color)} roughness={0.8} {...ghostMaterial(ghost)} />
+          </mesh>
+        </>
       )}
       {!ghost && (
         <Html position={[0, m.height + 0.4, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
