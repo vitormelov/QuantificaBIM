@@ -6,9 +6,10 @@ import { useEditorStore } from '@/store/editorStore'
 import { rectangleFromCorners } from '@/geometry/polygon'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { acceptDrawClick } from '@/utils/drawGuard'
-import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
+import { elementClick, materialKey, SelectionEdges } from '@/modules/shared'
 import { stickyProps } from '@/modules/sticky'
 import { registry } from '@/engine/registry'
+import { BikeRack, Bicycle, Car, carColor, Motorcycle } from '@/modules/site/vehicles'
 
 /*
  * Vagas de carro, moto e bicicleta: placed one by one (inside the estacionamento, or
@@ -89,31 +90,16 @@ function SpotMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         </>
       )}
       {/* the vehicle, so the layout reads in plan and in 3D */}
-      {s.kind === 'carro' && (
+      {s.kind === 'carro' && <Car color={carColor(element.id)} ghost={ghost} />}
+      {s.kind === 'moto' && <Motorcycle color={carColor(element.id + 'm') === '#e5e7eb' ? '#dc2626' : carColor(element.id + 'm')} ghost={ghost} />}
+      {s.kind === 'bicicleta' && (
         <group>
-          <mesh position={[0, 0.4, 0.1]} raycast={noRaycast}>
-            <boxGeometry args={[1.75, 0.6, 4.1]} />
-            <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.4} metalness={0.3} {...ghostMaterial(ghost)} />
-          </mesh>
-          <mesh position={[0, 0.95, -0.1]} raycast={noRaycast}>
-            <boxGeometry args={[1.5, 0.5, 2]} />
-            <meshStandardMaterial key={materialKey(ghost)} color="#1e293b" roughness={0.3} {...ghostMaterial(ghost)} />
-          </mesh>
+          <group position={[-0.08, 0, 0]}>
+            <Bicycle color="#0d9488" ghost={ghost} />
+          </group>
+          <BikeRack ghost={ghost} />
         </group>
       )}
-      {s.kind === 'moto' && (
-        <mesh position={[0, 0.5, 0]} raycast={noRaycast}>
-          <boxGeometry args={[0.35, 0.8, 1.9]} />
-          <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.5} {...ghostMaterial(ghost)} />
-        </mesh>
-      )}
-      {s.kind === 'bicicleta' &&
-        [-0.55, 0.55].map((o) => (
-          <mesh key={o} position={[0, 0.35, o]} rotation={[0, Math.PI / 2, 0]} raycast={noRaycast}>
-            <torusGeometry args={[0.33, 0.03, 8, 24]} />
-            <meshStandardMaterial key={materialKey(ghost)} color={color} {...ghostMaterial(ghost)} />
-          </mesh>
-        ))}
     </group>
   )
 }

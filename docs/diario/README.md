@@ -26,7 +26,7 @@ montando sozinho, com composições, insumos e a explicação de cada quantidade
 | 29/09/2026 | Primeira versão e pacotes Arquitetura / Estrutural / Orçamento | 3 |
 | 10/12/2026 | Assistente de orçamento e fundações | 10 |
 | 11/12/2026 | Dia "Revit": planta de verdade, snaps, copiar, mover, bases em PDF | 29 |
-| 14/12/2026 | Revestimentos por face, canteiro de obras completo, terraplenagem | 50 |
+| 14/12/2026 | Revestimentos por face, canteiro de obras completo, terraplenagem | 52 |
 
 ---
 
@@ -144,6 +144,9 @@ aparecendo no 3D; ao lado, o orçamento mostrando a linha "porcelanato — face 
   umas nas outras, não sobrepõem e não saem da área.
 - **Lembrar a última configuração:** a largura do último arruamento, a altura da última
   parede… o próximo já nasce igual.
+- **Carros, motos e bicicletas em 3D** nas vagas: carroceria arredondada, vidros, faróis,
+  lanternas e rodas com calota (cada carro de uma cor); motos com tanque, banco, garfo,
+  farol e escapamento; bicicletas com quadro de tubos, rodas raiadas e paraciclo.
 - Barra de ferramentas organizada em **grupos** (Barracões, Centrais, Estacionamento…).
 - **Esc** para qualquer ação; **Apagar** apaga a seleção; **snap** nas quinas de tudo.
 
@@ -173,6 +176,9 @@ Os preços são valores de referência do catálogo de teste.
 | Arruamento: arrastando a ponta | [alças](imagens/2026-12-14-arruamento-alcas.jpg) |
 | Arruamento como polilinha | [polilinha](imagens/2026-12-14-arruamento-polilinha.jpg) |
 | Menu da barra: Barracões | [menu](imagens/2026-12-14-menu-barracoes.jpg) |
+| Carros nas vagas, em 3D | [carros](imagens/2026-12-14-carros-3d.jpg) |
+| Motos nas vagas, em 3D | [motos](imagens/2026-12-14-motos-3d.png) |
+| Bicicletas e paraciclo, em 3D | [bicicletas](imagens/2026-12-14-bicicletas-3d.png) |
 
 ---
 
@@ -249,6 +255,8 @@ com uma obra de exemplo bonita (terreno, prédio e canteiro juntos).
 - [ ] **GIF desenhando parede com Tab:** digitando "4,50" e a parede aparecendo.
 - [ ] **GIF do arruamento:** arrastando a alça e os trechos ligados acompanhando.
 - [ ] **GIF das vagas:** cliques formando a fileira e a vaga parando encostada.
+- [ ] **Estacionamento cheio em 3D:** carros de várias cores, motos e bicicletas, visto de
+      cima em ângulo. Boa imagem de capa para o post do canteiro.
 - [ ] **Antes e depois:** a primeira versão (setembro) ao lado da atual.
 
 ---
@@ -307,3 +315,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Barra do Canteiro em grupos |
 | 14/12/2026 | Esc para tudo; Apagar a seleção; snap nas quinas |
 | 14/12/2026 | Vagas arrastáveis, sem sobreposição |
+| 14/12/2026 | Carros, motos e bicicletas detalhados em 3D |
