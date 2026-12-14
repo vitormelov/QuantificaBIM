@@ -335,3 +335,4 @@ Lista cronológica de tudo, para consulta rápida.
 | 14/12/2026 | Containers e centrais detalhados em 3D |
 | 14/12/2026 | Botão Balões (liga/desliga) e balão sob o mouse vem para a frente |
 | 14/12/2026 | Barracões detalhados, depósito de cimento, tapume/portões com aparência do material e portão arrastável |
+| 14/12/2026 | Zoom que não trava de perto: a câmera avança na direção do cursor |
