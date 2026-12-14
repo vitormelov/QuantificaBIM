@@ -99,18 +99,22 @@ export function baseTexture(kind: 'textura' | 'porcelanato') {
 
 
 /** Services of each finish option (some options bundle more than one service) */
-export const FINISH_SERVICES: Record<ColumnFinish, (layers: ColumnFinish[]) => { code: string; what: string }[]> = {
+export const FINISH_SERVICES: Record<
+  ColumnFinish,
+  (layers: ColumnFinish[], smoothBase?: boolean) => { code: string; what: string }[]
+> = {
   reboco: () => [
     { code: '04.020.001', what: 'chapisco' },
     { code: '04.020.010', what: 'reboco' },
   ],
   gesso: () => [{ code: '04.020.020', what: 'reboco de gesso' }],
   // Over plaster: PVA; straight on concrete: acrylic with sealer
-  pintura: (layers) => [
+  // (drywall / gypsum block are already a smooth base: wall paint, no concrete sealer)
+  pintura: (layers, smoothBase) => [
     { code: '09.002.001', what: 'massa corrida' },
     { code: '09.002.010', what: 'lixamento da massa' },
     {
-      code: layers.includes('reboco') || layers.includes('gesso') ? '09.001.001' : '09.001.020',
+      code: smoothBase || layers.includes('reboco') || layers.includes('gesso') ? '09.001.001' : '09.001.020',
       what: 'pintura',
     },
   ],
@@ -142,13 +146,13 @@ export interface FaceFinish {
  * Budget services of the finishes, face by face, added up per service. The reason tells the
  * area of each face that takes it.
  */
-export function finishServiceTotals(faces: FaceFinish[]) {
+export function finishServiceTotals(faces: FaceFinish[], smoothBase = false) {
   const acc = new Map<string, { code: string; qty: number; what: string; parts: string[] }>()
   for (const face of faces) {
     if (face.area <= 0) continue
     for (const layer of COLUMN_FINISHES) {
       if (!face.layers.includes(layer.id)) continue
-      for (const svc of FINISH_SERVICES[layer.id](face.layers)) {
+      for (const svc of FINISH_SERVICES[layer.id](face.layers, smoothBase)) {
         const what = svc.what === layer.label.toLowerCase() ? svc.what : `${layer.label.toLowerCase()} (${svc.what})`
         const cur = acc.get(svc.code) ?? { code: svc.code, qty: 0, what, parts: [] }
         cur.qty += face.area

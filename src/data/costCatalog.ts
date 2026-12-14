@@ -15,6 +15,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'MO.008', description: 'Montador de esquadrias', unit: 'h', type: 'mao_de_obra', price: 29.0 },
   { code: 'MO.009', description: 'Eletricista', unit: 'h', type: 'mao_de_obra', price: 29.0 },
   { code: 'MO.010', description: 'Encanador', unit: 'h', type: 'mao_de_obra', price: 29.0 },
+  { code: 'MO.011', description: 'Montador de drywall', unit: 'h', type: 'mao_de_obra', price: 28.5 },
 
   // Materiais — argamassas e concreto
   { code: 'MA.001', description: 'Cimento Portland CP II-32', unit: 'kg', type: 'material', price: 0.85 },
@@ -87,6 +88,14 @@ export const INSUMOS: Insumo[] = [
   { code: 'MA.084', description: 'Lixa para massa grão 150', unit: 'un', type: 'material', price: 1.2 },
   { code: 'MA.082', description: 'Tinta acrílica fosca', unit: 'l', type: 'material', price: 18.0 },
   { code: 'MA.083', description: 'Forma tubular de papelão para pilar circular', unit: 'm²', type: 'material', price: 45.0 },
+  // Drywall e bloco de gesso
+  { code: 'MA.085', description: 'Chapa de gesso acartonado RU (resistente à umidade) 12,5mm', unit: 'm²', type: 'material', price: 34.0 },
+  { code: 'MA.086', description: 'Perfil de aço galvanizado para drywall (montante/guia 70mm)', unit: 'm', type: 'material', price: 8.5 },
+  { code: 'MA.087', description: 'Parafusos e buchas para drywall', unit: 'cento', type: 'material', price: 9.0 },
+  { code: 'MA.088', description: 'Massa para tratamento de juntas de drywall', unit: 'kg', type: 'material', price: 5.5 },
+  { code: 'MA.089', description: 'Fita de papel microperfurada para juntas', unit: 'm', type: 'material', price: 0.35 },
+  { code: 'MA.090', description: 'Bloco de gesso maciço 66,6x50x7cm', unit: 'un', type: 'material', price: 9.5 },
+  { code: 'MA.091', description: 'Cola de gesso para assentamento de blocos', unit: 'kg', type: 'material', price: 1.6 },
 ]
 
 /** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
@@ -173,6 +182,27 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('MA.012', 60), c('MA.001', 5.5), c('MA.004', 2.8), c('MA.002', 0.022), c('MO.001', 1.2), c('MO.002', 0.7)],
+  },
+  {
+    code: '04.010.030',
+    description: 'Parede de drywall padrão (ST), estrutura 70mm e uma chapa 12,5mm em cada face, juntas tratadas',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.040', 2.1), c('MA.086', 2.9), c('MA.087', 0.3), c('MA.088', 0.6), c('MA.089', 2.5), c('MO.011', 0.55), c('MO.002', 0.2)],
+  },
+  {
+    code: '04.010.031',
+    description: 'Parede de drywall hidrofugante (RU), estrutura 70mm e uma chapa 12,5mm em cada face, juntas tratadas',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.085', 2.1), c('MA.086', 2.9), c('MA.087', 0.3), c('MA.088', 0.6), c('MA.089', 2.5), c('MO.011', 0.55), c('MO.002', 0.2)],
+  },
+  {
+    code: '04.010.040',
+    description: 'Parede de bloco de gesso maciço 7cm, assentado com cola de gesso',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.090', 3.1), c('MA.091', 1.5), c('MO.006', 0.45), c('MO.002', 0.2)],
   },
   {
     code: '04.020.001',

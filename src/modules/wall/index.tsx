@@ -35,6 +35,25 @@ const MATERIAL_CODES: Record<string, string> = {
   bloco_ceramico: '04.010.001',
   bloco_concreto: '04.010.010',
   tijolo: '04.010.020',
+  drywall: '04.010.030',
+  drywall_ru: '04.010.031',
+  bloco_gesso: '04.010.040',
+}
+
+/** Dry walls: no chapisco/reboco, they take paint (or tiles) straight on the board/block. */
+const DRY = ['drywall', 'drywall_ru', 'bloco_gesso']
+/** Usual thickness of each wall type (m). */
+const TYPICAL_THICKNESS: Record<string, number> = {
+  bloco_ceramico: 0.15,
+  bloco_concreto: 0.15,
+  tijolo: 0.15,
+  drywall: 0.095,
+  drywall_ru: 0.095,
+  bloco_gesso: 0.07,
+}
+const dropBaseCoat = (raw: unknown) => {
+  const layers = normalizeFinishes(raw).filter((l) => l !== 'reboco' && l !== 'gesso')
+  return layers.length ? layers : (['pintura'] as ColumnFinish[])
 }
 
 /** The two faces of a wall: A on one side, B on the other (tagged in 3D when selected). */
@@ -63,7 +82,7 @@ export function wallFinishes(el: ElementRecord): ColumnFinish[] {
 /** Look of the wall: the block it is made of. */
 function wallSurface(el: ElementRecord): SurfaceKind {
   const m = String(el.props.material ?? 'bloco_ceramico')
-  return m === 'bloco_concreto' || m === 'tijolo' ? m : 'bloco_ceramico'
+  return m in MATERIAL_CODES ? (m as SurfaceKind) : 'bloco_ceramico'
 }
 
 function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
@@ -200,6 +219,7 @@ export const wallModule: ElementModule = {
     const all = wallFinishes(el)
     const services = finishServiceTotals(
       WALL_FACES.map((f) => ({ label: f.label.toLowerCase(), area: netArea, layers: faceLayers(el, f.id, all) })),
+      DRY.includes(w.material),
     )
     const fmt = (n: number) => n.toFixed(2).replace('.', ',')
 
@@ -213,10 +233,27 @@ export const wallModule: ElementModule = {
       ),
     ])
   },
+  adjustProps: (el, patch) => {
+    // Changing the wall type: typical thickness, and dry walls lose the chapisco/reboco.
+    const material = patch.material as string | undefined
+    if (!material || material === el.props.material) return patch
+    const next: Record<string, unknown> = { ...patch }
+    if (patch.thickness == null) next.thickness = TYPICAL_THICKNESS[material] ?? el.props.thickness
+    if (DRY.includes(material)) {
+      next.finishes = dropBaseCoat(wallFinishes(el))
+      const ff = el.props.faceFinishes as Record<string, unknown> | undefined
+      if (ff) next.faceFinishes = Object.fromEntries(Object.entries(ff).map(([k, v]) => [k, dropBaseCoat(v)]))
+    } else if (DRY.includes(String(el.props.material))) {
+      // Back to masonry: it needs the chapisco + reboco again under the paint.
+      const all = wallFinishes(el)
+      if (!all.includes('reboco') && !all.includes('gesso')) next.finishes = ['reboco', ...all]
+    }
+    return next
+  },
   propertiesSchema: [
     lookField,
     { key: 'height', label: 'Altura', type: 'number', unit: 'm', min: 2, max: 6, step: 0.05 },
-    { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.09, max: 0.4, step: 0.01 },
+    { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.05, max: 0.4, step: 0.005 },
     { key: 'color', label: 'Cor', type: 'color' },
     {
       key: 'material',
@@ -226,6 +263,9 @@ export const wallModule: ElementModule = {
         { value: 'bloco_ceramico', label: 'Bloco cerâmico' },
         { value: 'bloco_concreto', label: 'Bloco de concreto' },
         { value: 'tijolo', label: 'Tijolo maciço' },
+        { value: 'drywall', label: 'Drywall padrão (ST)' },
+        { value: 'drywall_ru', label: 'Drywall hidrofugante (RU)' },
+        { value: 'bloco_gesso', label: 'Bloco de gesso' },
       ],
     },
     {

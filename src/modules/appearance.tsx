@@ -11,7 +11,14 @@ import { ghostMaterial, materialKey } from '@/modules/shared'
  * (Aparência → "Cor (destaque)").
  */
 
-export type SurfaceKind = 'concreto' | 'bloco_ceramico' | 'bloco_concreto' | 'tijolo'
+export type SurfaceKind =
+  | 'concreto'
+  | 'bloco_ceramico'
+  | 'bloco_concreto'
+  | 'tijolo'
+  | 'drywall'
+  | 'drywall_ru'
+  | 'bloco_gesso'
 
 interface Spec {
   /** Real size of one texture tile (m): width, height */
@@ -70,7 +77,53 @@ function masonry(
   }
 }
 
+/** Gypsum boards 1,20 m wide, with the treated joints showing faintly. */
+function boards(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, base: string) {
+  g.fillStyle = base
+  g.fillRect(0, 0, w, h)
+  speckle(g, w, h, rnd, 2500, 150, 255, 0.08)
+  // joint band (tape + compound) on the board edge, and screw dots along the studs (every 60 cm)
+  g.fillStyle = 'rgba(255,255,255,0.35)'
+  g.fillRect(0, 0, w * 0.04, h)
+  g.fillStyle = 'rgba(0,0,0,0.12)'
+  g.fillRect(0, 0, 1.5, h)
+  for (const x of [0.02, 0.5]) {
+    for (let y = 0.05; y < 1; y += 0.1) {
+      g.fillStyle = 'rgba(90,90,90,0.35)'
+      g.beginPath()
+      g.arc(x * w, y * h, 1.4, 0, Math.PI * 2)
+      g.fill()
+    }
+  }
+}
+
 const SPECS: Record<SurfaceKind, Spec> = {
+  drywall: {
+    tile: [1.2, 1.2],
+    draw: (g, w, h, rnd) => boards(g, w, h, rnd, '#ecebe6'),
+  },
+  drywall_ru: {
+    // RU boards are green
+    tile: [1.2, 1.2],
+    draw: (g, w, h, rnd) => boards(g, w, h, rnd, '#a9c3a3'),
+  },
+  bloco_gesso: {
+    // 66,6 × 50 cm blocks, thin glued joints, stacked in running bond
+    tile: [1.334, 1.0],
+    draw: (g, w, h, rnd) =>
+      masonry(g, w, h, rnd, {
+        tw: 1.334,
+        th: 1.0,
+        uw: 0.664,
+        uh: 0.498,
+        j: 0.003,
+        mortar: '#d9d6cf',
+        tone: () => {
+          const v = Math.round(236 + rnd() * 10)
+          return `rgb(${v},${v},${v - 4})`
+        },
+      }),
+  },
   concreto: {
     tile: [1.2, 1.2],
     draw: (g, w, h, rnd) => {
