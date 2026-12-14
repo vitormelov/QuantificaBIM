@@ -1123,7 +1123,9 @@ function ViewportHints() {
       case 'yard.central_armacao':
         return 'Clique onde fica o centro da central (telheiro com o equipamento) · tamanho e meses de aluguel no painel · Esc termina'
       case 'yard.estacionamento':
-        return 'Clique onde fica o centro do estacionamento · número de vagas e piso no painel · Esc termina'
+        return draftVertices.length === 0
+          ? 'Estacionamento: clique no primeiro canto'
+          : 'Clique no canto oposto · Tab digita comprimento e largura · piso e cobertura no painel · Esc cancela'
       case 'tapume.portao':
         return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
       case 'tapume.porta':

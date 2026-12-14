@@ -52,6 +52,7 @@ const CODES = {
   serra: '01.009.030',
   bancada: '01.009.031',
   dobra: '01.009.040',
+  coberturaEstac: '01.009.050',
 }
 
 /** Width of one parking space, m */
@@ -63,8 +64,9 @@ export function getYardProps(el: ElementRecord) {
   const preset = YARD_KINDS[kind]
   const material: Aggregate = (p.material as Aggregate) in AGGREGATES ? (p.material as Aggregate) : 'areia_media'
   const pavement: Pavement = (p.pavement as Pavement) in PAVEMENTS ? (p.pavement as Pavement) : 'brita'
-  const vagas = Math.max(1, Math.round(Number(p.vagas ?? 4)))
-  const width = kind === 'estacionamento' ? vagas * VAGA : Math.max(1, Number(p.width ?? preset.width))
+  const width = Math.max(1, Number(p.width ?? preset.width))
+  /** Parking spaces of 2,50 m that fit along the length (just for the painted lines) */
+  const vagas = Math.max(1, Math.floor(width / VAGA + 1e-6))
   const depth = Math.max(1, Number(p.depth ?? preset.depth))
   const turned = p.rotation === '90'
   return {
@@ -72,6 +74,7 @@ export function getYardProps(el: ElementRecord) {
     material,
     pavement,
     vagas,
+    covered: p.covered === 'sim',
     position: (p.position as Vec2) ?? [0, 0],
     width,
     depth,
@@ -86,7 +89,7 @@ export function getYardProps(el: ElementRecord) {
 export function yardLabel(el: ElementRecord) {
   const m = getYardProps(el)
   if (m.kind === 'baia') return `Baia de ${AGGREGATES[m.material].label.toLowerCase()}`
-  if (m.kind === 'estacionamento') return `Estacionamento · ${m.vagas} vagas`
+  if (m.kind === 'estacionamento') return `Estacionamento${m.covered ? ' coberto' : ''} · ~${m.vagas} vagas`
   return YARD_KINDS[m.kind].label
 }
 
@@ -206,9 +209,33 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         })()}
 
       {m.kind === 'estacionamento' &&
+        m.covered &&
+        (() => {
+          top = 2.8
+          // posts every ~5 m along the length, on both long sides
+          const n = Math.max(1, Math.ceil(w / 5))
+          const xs = Array.from({ length: n + 1 }, (_, i) => -w / 2 + 0.1 + ((w - 0.2) * i) / n)
+          return (
+            <>
+              {xs.flatMap((px) =>
+                [-1, 1].map((s) => (
+                  <mesh key={`${px}-${s}`} position={[px, 1.4, (s * (d - 0.2)) / 2]} raycast={noRaycast}>
+                    <boxGeometry args={[0.12, 2.8, 0.12]} />
+                    {mat(WOOD)}
+                  </mesh>
+                )),
+              )}
+              <mesh position={[0, 2.83, 0]} raycast={noRaycast}>
+                <boxGeometry args={[w + 0.3, 0.05, d + 0.3]} />
+                <meshStandardMaterial color="#b6c2cf" metalness={0.6} roughness={0.4} transparent opacity={ghost ? 0.1 : 0.4} depthWrite={false} />
+              </mesh>
+            </>
+          )
+        })()}
+      {m.kind === 'estacionamento' &&
         !ghost &&
         Array.from({ length: m.vagas + 1 }, (_, i) => (
-          <mesh key={i} position={[-w / 2 + i * VAGA, 0.085, 0]} raycast={noRaycast}>
+          <mesh key={i} position={[-(m.vagas * VAGA) / 2 + i * VAGA, 0.085, 0]} raycast={noRaycast}>
             <boxGeometry args={[0.1, 0.01, d - 0.3]} />
             <meshBasicMaterial color="#ffffff" />
           </mesh>
@@ -225,14 +252,14 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   )
 }
 
-function placeYard(kind: YardKind, at: Vec2) {
+function placeYard(kind: YardKind, at: Vec2, size?: { width: number; depth: number }) {
   const store = useEditorStore.getState()
   const same = store.elements.filter((e) => e.type === 'yard' && e.props.kind === kind).length
   const base = YARD_KINDS[kind].label
   store.addElement(
     yardModule.create({
       name: same === 0 ? base : `${base} ${same + 1}`,
-      props: { ...stickyProps('yard'), kind, position: at },
+      props: { ...stickyProps('yard'), kind, position: at, ...size },
       placement: { levelId: groundLevelId(), offset: 0 },
     }),
   )
@@ -255,8 +282,8 @@ export const yardModule: ElementModule = {
   type: 'yard',
   label: 'Área de apoio do canteiro',
   package: 'terreno',
-  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', vagas: 4 },
-  stickyProps: ['material', 'months', 'pavement', 'vagas'],
+  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', covered: 'nao' },
+  stickyProps: ['material', 'months', 'pavement', 'covered'],
   defaultName: () => 'Área de apoio',
   create: ({ props, name, relations, placement }) => {
     const kind: YardKind = (props?.kind as YardKind) in YARD_KINDS ? (props?.kind as YardKind) : 'baia'
@@ -291,7 +318,8 @@ export const yardModule: ElementModule = {
         return compactLines([{ ...line(CODES.baia, m.area, `${name}: ${size}`)!, primary: true }])
       case 'estacionamento':
         return compactLines([
-          { ...line(PAVEMENTS[m.pavement].code, m.area, `estacionamento, ${m.vagas} vagas de 2,50 × ${f2(m.depth)} m = ${f2(m.area)} m²`)!, primary: true },
+          { ...line(PAVEMENTS[m.pavement].code, m.area, `estacionamento: ${size}`)!, primary: true },
+          m.covered ? line(CODES.coberturaEstac, m.area, `cobertura do estacionamento: ${size}`) : null,
         ])
       case 'central_concreto':
         return compactLines([
@@ -326,7 +354,16 @@ export const yardModule: ElementModule = {
       options: (Object.keys(AGGREGATES) as Aggregate[]).map((k) => ({ value: k, label: AGGREGATES[k].label })),
       showIf: isKind('baia'),
     },
-    { key: 'vagas', label: 'Vagas', type: 'number', min: 1, max: 60, step: 1, showIf: isKind('estacionamento') },
+    {
+      key: 'covered',
+      label: 'Cobertura',
+      type: 'select',
+      options: [
+        { value: 'nao', label: 'Descoberto' },
+        { value: 'sim', label: 'Coberto (madeira e telha metálica)' },
+      ],
+      showIf: isKind('estacionamento'),
+    },
     {
       key: 'pavement',
       label: 'Piso',
@@ -334,7 +371,7 @@ export const yardModule: ElementModule = {
       options: (Object.keys(PAVEMENTS) as Pavement[]).map((k) => ({ value: k, label: PAVEMENTS[k].label })),
       showIf: isKind('estacionamento'),
     },
-    { key: 'width', label: 'Comprimento', type: 'number', unit: 'm', min: 1, max: 30, step: 0.5, showIf: (el) => getYardProps(el).kind !== 'estacionamento' },
+    { key: 'width', label: 'Comprimento', type: 'number', unit: 'm', min: 1, max: 100, step: 0.5 },
     { key: 'depth', label: 'Largura', type: 'number', unit: 'm', min: 1, max: 20, step: 0.5 },
     {
       key: 'months',
@@ -360,7 +397,31 @@ export const yardModule: ElementModule = {
     yardTool('central_concreto', 'Central de concreto'),
     yardTool('central_forma', 'Central de formas'),
     yardTool('central_armacao', 'Central de armação'),
-    yardTool('estacionamento', 'Estacionamento'),
+    {
+      id: 'yard.estacionamento',
+      label: 'Estacionamento',
+      icon: 'yard-estacionamento',
+      elementType: 'yard',
+      onPointerDown: (event) => {
+        if (!acceptDrawClick(event.snapped, 150)) return
+        const store = useEditorStore.getState()
+        const first = store.draftVertices[0]
+        if (!first) {
+          store.setDraftVertices([event.snapped])
+          return
+        }
+        store.setDraftVertices([])
+        const b = event.snapped
+        const cm = (n: number) => Math.round(n * 100) / 100
+        const w = cm(Math.abs(b[0] - first[0]))
+        const d = cm(Math.abs(b[1] - first[1]))
+        if (w < 1 || d < 1) {
+          store.notify('Estacionamento pequeno demais')
+          return
+        }
+        placeYard('estacionamento', [cm((first[0] + b[0]) / 2), cm((first[1] + b[1]) / 2)], { width: w, depth: d })
+      },
+    },
   ],
   Render: memo(YardMesh),
 }

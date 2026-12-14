@@ -111,6 +111,7 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.021', description: 'Locação de betoneira 400 l', unit: 'mês', type: 'equipamento', price: 280.0 },
   { code: 'EQ.022', description: 'Locação de serra circular de bancada', unit: 'mês', type: 'equipamento', price: 230.0 },
   { code: 'EQ.023', description: 'Locação de policorte e dobradeira manual de vergalhões', unit: 'mês', type: 'equipamento', price: 260.0 },
+  { code: 'MA.095', description: 'Telha metálica trapezoidal galvanizada 0,43 mm', unit: 'm²', type: 'material', price: 48.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
 
@@ -616,6 +617,13 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'mês',
     items: [c('EQ.023', 1)],
+  },
+  {
+    code: '01.009.050',
+    description: 'Cobertura de estacionamento em estrutura de madeira e telha metálica',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.063', 4), c('MA.064', 0.2), c('MA.095', 1.15), c('MO.003', 1), c('MO.002', 1)],
   },
   {
     code: '01.002.011',

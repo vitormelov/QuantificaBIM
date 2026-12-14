@@ -92,7 +92,7 @@ export function DraftPreview() {
         ? lastDraft
         : null
 
-  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' || activeToolId === 'excavation.rect' || activeToolId === 'locacao.rect' ? draftVertices[0] : undefined
+  const roomCorner = activeToolId === 'room.draw' || activeToolId === 'site.rect' || activeToolId === 'excavation.rect' || activeToolId === 'locacao.rect' || activeToolId === 'yard.estacionamento' ? draftVertices[0] : undefined
   const roomRect = roomCorner && snapCursor ? rectangleFromCorners(roomCorner, snapCursor) : null
 
   return (
