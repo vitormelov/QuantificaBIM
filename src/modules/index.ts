@@ -12,6 +12,7 @@ import { siteModule } from '@/modules/site'
 import { excavationModule } from '@/modules/site/excavation'
 import { facilityModule, locacaoModule, roadModule } from '@/modules/site/canteiro'
 import { tapumeOpeningModule } from '@/modules/site/tapumeGate'
+import { yardModule } from '@/modules/site/yard'
 import { registerBudgetRules } from '@/modules/rules'
 import { copyRevitTool, copyTool, moveRevitTool } from '@/modules/copy'
 import { alignTool } from '@/modules/align'
@@ -144,6 +145,7 @@ export function registerAllModules() {
   registry.register(facilityModule)
   registry.register(roadModule)
   registry.register(tapumeOpeningModule)
+  registry.register(yardModule)
   registry.register(locacaoModule)
   registerBudgetRules()
   for (const tool of builtinTools) {

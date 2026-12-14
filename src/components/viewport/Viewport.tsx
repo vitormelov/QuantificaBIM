@@ -1116,6 +1116,14 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do terreno'
           : 'Clique no canto oposto do terreno · Tab digita largura e profundidade · Esc cancela'
+      case 'yard.baia':
+        return 'Clique onde fica a baia (3 × 3 m) · troque brita / areia fina / média / grossa no painel · Esc termina'
+      case 'yard.central_concreto':
+      case 'yard.central_forma':
+      case 'yard.central_armacao':
+        return 'Clique onde fica o centro da central (telheiro com o equipamento) · tamanho e meses de aluguel no painel · Esc termina'
+      case 'yard.estacionamento':
+        return 'Clique onde fica o centro do estacionamento · número de vagas e piso no painel · Esc termina'
       case 'tapume.portao':
         return 'Clique em cima do tapume (divisa do terreno) onde fica o portão de 4 m · largura e posição no painel · Esc termina'
       case 'tapume.porta':

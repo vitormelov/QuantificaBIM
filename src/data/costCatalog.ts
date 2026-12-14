@@ -108,6 +108,9 @@ export const INSUMOS: Insumo[] = [
   { code: 'EQ.020', description: 'Caminhão munck para transporte de container (viagem)', unit: 'un', type: 'equipamento', price: 1100.0 },
   { code: 'MA.092', description: 'Telha de fibrocimento ondulada 6mm', unit: 'm²', type: 'material', price: 32.0 },
   { code: 'MA.094', description: 'Porta de tapume em compensado 0,90 × 2,10 m com batente e ferragens', unit: 'un', type: 'material', price: 260.0 },
+  { code: 'EQ.021', description: 'Locação de betoneira 400 l', unit: 'mês', type: 'equipamento', price: 280.0 },
+  { code: 'EQ.022', description: 'Locação de serra circular de bancada', unit: 'mês', type: 'equipamento', price: 230.0 },
+  { code: 'EQ.023', description: 'Locação de policorte e dobradeira manual de vergalhões', unit: 'mês', type: 'equipamento', price: 260.0 },
   { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
 
@@ -571,6 +574,48 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'un',
     items: [c('MA.076', 1), c('MO.003', 4), c('MO.002', 4)],
+  },
+  {
+    code: '01.009.001',
+    description: 'Baia para recebimento de agregados em tábuas e pontaletes h = 1,0 m, piso em concreto magro',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.069', 1.3), c('MA.063', 3), c('MA.064', 0.15), c('MA.001', 25), c('MA.002', 0.05), c('MA.003', 0.06), c('MO.003', 0.8), c('MO.002', 1)],
+  },
+  {
+    code: '01.009.010',
+    description: 'Telheiro aberto em pontaletes e telha de fibrocimento, piso cimentado (centrais de concreto, formas e armação)',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.063', 3), c('MA.064', 0.15), c('MA.092', 1.2), c('MA.001', 14), c('MA.002', 0.05), c('MO.003', 0.8), c('MO.002', 1)],
+  },
+  {
+    code: '01.009.020',
+    description: 'Locação de betoneira 400 l para a central de concreto',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.021', 1)],
+  },
+  {
+    code: '01.009.030',
+    description: 'Locação de serra circular de bancada para a central de formas',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.022', 1)],
+  },
+  {
+    code: '01.009.031',
+    description: 'Bancada de madeira para carpintaria ou armação',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.063', 12), c('MA.062', 1.5), c('MA.064', 0.5), c('MO.003', 6), c('MO.002', 3)],
+  },
+  {
+    code: '01.009.040',
+    description: 'Locação de policorte e dobradeira de vergalhões para a central de armação',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.023', 1)],
   },
   {
     code: '01.002.011',

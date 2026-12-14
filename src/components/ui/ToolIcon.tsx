@@ -206,6 +206,53 @@ export function IconTapumePorta(props: IconProps) {
   )
 }
 
+export function IconYardBaia(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 9v10h18V9" />
+      <path d="M6 19c1.5-5 4-7 6-7s4.5 2 6 7" />
+    </svg>
+  )
+}
+
+export function IconYardConcreto(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 7h18M5 7v13M19 7v13" />
+      <path d="M8.5 11.5l6-2 1.5 5-6 2z" />
+      <path d="M10 18l-1 2M14 17l1 3" />
+    </svg>
+  )
+}
+
+export function IconYardForma(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 7h18M5 7v13M19 7v13" />
+      <rect x="7" y="14" width="10" height="3" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  )
+}
+
+export function IconYardArmacao(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 7h18M5 7v13M19 7v13" />
+      <path d="M7 12h10M7 15h7v3" />
+    </svg>
+  )
+}
+
+export function IconYardEstacionamento(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M9 17V7h4a3 3 0 010 6H9" />
+    </svg>
+  )
+}
+
 export function IconRoad(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -306,6 +353,11 @@ const MAP = {
   'facility-container': IconContainer,
   'tapume-portao': IconTapumePortao,
   'tapume-porta': IconTapumePorta,
+  'yard-baia': IconYardBaia,
+  'yard-central_concreto': IconYardConcreto,
+  'yard-central_forma': IconYardForma,
+  'yard-central_armacao': IconYardArmacao,
+  'yard-estacionamento': IconYardEstacionamento,
   road: IconRoad,
   locacao: IconLocacao,
   excavation: IconExcavation,
