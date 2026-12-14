@@ -26,7 +26,9 @@ import {
 import { PILE_DIAMETERS } from '@/data/costCatalog'
 import { UnderlayCard } from '@/components/layout/UnderlayCard'
 import { ColumnsBatchCard, ConnectionsCard } from '@/components/layout/ConnectionsCard'
-import { COLUMN_FINISHES, columnMeasures, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
+import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
+import { faceLayers } from '@/modules/finishes'
+import { WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
 import { beamMeasures } from '@/modules/structure/beam'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
@@ -230,6 +232,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'footing' && <BlockPiles footing={element} elements={elements} />}
       {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
       {element.type === 'column' && <ColumnFinishes column={element} elements={elements} />}
+      {element.type === 'wall' && <WallFinishes wall={element} elements={elements} />}
 
       {!isHosted && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -481,20 +484,128 @@ function PileEditor({ pile, elements }: { pile: ElementRecord; elements: Element
 }
 
 function ColumnFinishes({ column, elements }: { column: ElementRecord; elements: ElementRecord[] }) {
-  const updateElementProps = useEditorStore((s) => s.updateElementProps)
   const m = columnMeasures(column, elements)
-  const layers = m.finishes
-  const set = (next: ColumnFinish[]) =>
-    updateElementProps(column.id, { finishes: COLUMN_FINISHES.map((f) => f.id).filter((id) => next.includes(id)) })
+  return (
+    <FinishesEditor
+      element={column}
+      all={m.finishes}
+      faces={m.circular ? [] : COLUMN_FACES.map((f) => ({ id: f.id, label: f.id, area: m.faces.find((x) => x.id === f.id)?.area ?? 0 }))}
+      coatColor={m.finishColor}
+      totalArea={m.finishArea}
+      note="No 3D cada camada é uma casca na face, na sua cor. Massa + pintura inclui o lixamento; sem reboco, a pintura é acrílica direto no concreto, com selador."
+      faceHint="Faces numeradas como na planta: 1 em cima, 2 à direita, 3 embaixo, 4 à esquerda (aparecem no desenho com o pilar selecionado)."
+    />
+  )
+}
+
+function WallFinishes({ wall, elements }: { wall: ElementRecord; elements: ElementRecord[] }) {
+  const all = wallFinishes(wall)
+  const area = wallNetArea(wall, elements)
+  const total = WALL_FACES.reduce((sum, f) => sum + (faceLayers(wall, f.id, all).length ? area : 0), 0)
+  return (
+    <FinishesEditor
+      element={wall}
+      all={all}
+      faces={WALL_FACES.map((f) => ({ id: f.id, label: f.id.toUpperCase(), area }))}
+      coatColor={String(wall.props.finishColor ?? DEFAULT_FINISH_COLOR)}
+      totalArea={total}
+      note="Cada face da parede pode ter o seu revestimento (ex.: porcelanato só do lado do banheiro). As camadas aparecem no 3D, com a espessura real."
+      faceHint="As faces A e B aparecem marcadas no desenho com a parede selecionada."
+    />
+  )
+}
+
+/**
+ * Revestimento of a column or wall, face by face: the "Todas" tab sets every face at once;
+ * a face tab gives that face its own layers.
+ */
+function FinishesEditor({
+  element,
+  all,
+  faces,
+  coatColor,
+  totalArea,
+  note,
+  faceHint,
+}: {
+  element: ElementRecord
+  all: ColumnFinish[]
+  faces: { id: string; label: string; area: number }[]
+  coatColor: string
+  totalArea: number
+  note: string
+  faceHint: string
+}) {
+  const updateElementProps = useEditorStore((s) => s.updateElementProps)
+  const [tab, setTab] = useState<string>('all')
+  const own = (element.props.faceFinishes as Record<string, unknown> | undefined) ?? {}
+  const custom = faces.filter((f) => own[f.id] !== undefined).map((f) => f.id)
+  const current = tab === 'all' || !faces.some((f) => f.id === tab) ? 'all' : tab
+  const layers = current === 'all' ? all : faceLayers(element, current, all)
+  const order = (next: ColumnFinish[]) => COLUMN_FINISHES.map((f) => f.id).filter((id) => next.includes(id))
+
+  const set = (next: ColumnFinish[]) => {
+    if (current === 'all') {
+      // "Todas": every face gets these layers (faces with their own choice follow too).
+      updateElementProps(element.id, { finishes: order(next), faceFinishes: undefined })
+    } else {
+      updateElementProps(element.id, { faceFinishes: { ...own, [current]: order(next) } })
+    }
+  }
   const toggle = (id: ColumnFinish) => set(layers.includes(id) ? layers.filter((l) => l !== id) : [...layers, id])
   const same = (a: ColumnFinish[]) => a.length === layers.length && a.every((l) => layers.includes(l))
+  const resetFace = () => {
+    const rest = { ...own }
+    delete rest[current]
+    updateElementProps(element.id, { faceFinishes: Object.keys(rest).length ? rest : undefined })
+  }
+  const faceArea = faces.find((f) => f.id === current)?.area
 
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
       <p className="mb-1 text-xs font-semibold text-[var(--color-text)]">Revestimento</p>
       <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-        Aplicado nas faces expostas: {formatArea(m.finishArea)}. No 3D cada camada é uma casca em volta do pilar, na sua cor. Massa + pintura inclui o lixamento; sem reboco, a pintura é acrílica direto no concreto, com selador.
+        Área revestida: {formatArea(totalArea)}. {note}
       </p>
+      {faces.length > 0 && (
+        <>
+          <div className="mb-1 flex gap-1">
+            {[{ id: 'all', label: 'Todas' }, ...faces].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setTab(f.id)}
+                title={f.id === 'all' ? 'Mesmo revestimento em todas as faces' : `Revestimento só da face ${f.label}`}
+                className={`relative min-w-8 flex-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-semibold ${
+                  current === f.id
+                    ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                    : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                {f.label}
+                {custom.includes(f.id) && (
+                  <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" title="Esta face tem revestimento próprio" />
+                )}
+              </button>
+            ))}
+          </div>
+          <p className="mb-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
+            {current === 'all'
+              ? custom.length
+                ? `Mudar aqui vale para todas as faces (inclusive ${custom.join(', ')}, que hoje têm revestimento próprio).`
+                : faceHint
+              : `Face ${faces.find((f) => f.id === current)?.label}: ${formatArea(faceArea ?? 0)}.`}
+            {current !== 'all' && custom.includes(current) && (
+              <>
+                {' '}
+                <button type="button" onClick={resetFace} className="text-[var(--color-accent)] underline">
+                  Voltar a seguir “Todas”
+                </button>
+              </>
+            )}
+          </p>
+        </>
+      )}
       <div className="mb-2 flex flex-wrap gap-1">
         {FINISH_PRESETS.map((p) => (
           <button
@@ -517,7 +628,7 @@ function ColumnFinishes({ column, elements }: { column: ElementRecord; elements:
             <input type="checkbox" checked={layers.includes(f.id)} onChange={() => toggle(f.id)} />
             <span
               className="inline-block h-3 w-3 rounded-sm border border-black/20"
-              style={{ background: finishColor(f, m.finishColor) }}
+              style={{ background: finishColor(f, coatColor) }}
               title="Cor desta camada no 3D"
             />
             {f.label}

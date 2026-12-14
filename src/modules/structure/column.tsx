@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react'
+import { FaceTags } from '@/modules/faceTags'
 import * as THREE from 'three'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
@@ -11,7 +12,34 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
-import { lookField, SurfaceMaterial } from '@/modules/appearance'
+import { lookField, showsColor, SurfaceMaterial } from '@/modules/appearance'
+import {
+  COLORED_FINISHES,
+  COLUMN_FINISHES,
+  DEFAULT_FINISH_COLOR,
+  faceLayers,
+  faceSlabs,
+  FinishSlab,
+  finishColor,
+  finishServiceTotals,
+  MIN_VISUAL_THICKNESS,
+  normalizeFinishes,
+  type ColumnFinish,
+} from '@/modules/finishes'
+
+export { COLUMN_FINISHES, FINISH_PRESETS, finishColor, DEFAULT_FINISH_COLOR, COLORED_FINISHES } from '@/modules/finishes'
+export type { ColumnFinish } from '@/modules/finishes'
+
+/**
+ * Faces of a rectangular column, numbered as you read the plan: 1 up (−Z), 2 right (+X),
+ * 3 down (+Z), 4 left (−X). Circular columns have a single face.
+ */
+export const COLUMN_FACES = [
+  { id: '1', label: 'Face 1', axis: 'z', sign: -1 },
+  { id: '2', label: 'Face 2', axis: 'x', sign: 1 },
+  { id: '3', label: 'Face 3', axis: 'z', sign: 1 },
+  { id: '4', label: 'Face 4', axis: 'x', sign: -1 },
+] as const
 import { nextIndex } from '@/modules/drawing'
 import {
   activeLevelHeight,
@@ -22,94 +50,6 @@ import {
   linkedFooting,
   steelRateField,
 } from '@/modules/structure/common'
-
-/** Finish layers a column can get, in the order they are applied */
-// thickness: real (m); color null = uses the column's "cor do acabamento"
-export const COLUMN_FINISHES = [
-  { id: 'reboco', label: 'Chapisco + reboco', thickness: 0.025, color: '#d6ccb9' },
-  { id: 'gesso', label: 'Reboco de gesso', thickness: 0.01, color: '#f3f1ec' },
-  { id: 'pintura', label: 'Massa + pintura', thickness: 0.003, color: null },
-  { id: 'textura', label: 'Textura', thickness: 0.003, color: null },
-  { id: 'porcelanato', label: 'Porcelanato', thickness: 0.015, color: null },
-] as const
-export type ColumnFinish = (typeof COLUMN_FINISHES)[number]['id']
-type FinishDef = (typeof COLUMN_FINISHES)[number]
-
-export const DEFAULT_FINISH_COLOR = '#e9e3d6'
-/** Color a layer is drawn with (also used by the panel's legend) */
-export function finishColor(f: FinishDef, columnFinishColor: string) {
-  return f.color ?? columnFinishColor
-}
-/** Older projects had chapisco/massa as separate layers: fold them into the merged ones */
-function normalizeFinishes(raw: unknown): ColumnFinish[] {
-  if (!Array.isArray(raw)) return []
-  const map: Record<string, ColumnFinish> = { chapisco: 'reboco', massa: 'pintura' }
-  const ids = new Set(raw.map((r) => map[String(r)] ?? String(r)))
-  return COLUMN_FINISHES.map((f) => f.id).filter((id) => ids.has(id))
-}
-
-/** Layers that take the "cor do acabamento" */
-export const COLORED_FINISHES: ColumnFinish[] = ['pintura', 'textura', 'porcelanato']
-
-/** Quick combinations offered in the panel */
-export const FINISH_PRESETS: { label: string; layers: ColumnFinish[] }[] = [
-  { label: 'Aparente', layers: [] },
-  { label: 'Reboco + pintura', layers: ['reboco', 'pintura'] },
-  { label: 'Gesso + pintura', layers: ['gesso', 'pintura'] },
-  { label: 'Pintura no concreto', layers: ['pintura'] },
-  { label: 'Textura no concreto', layers: ['textura'] },
-  { label: 'Porcelanato', layers: ['reboco', 'porcelanato'] },
-]
-
-// Thin layers are exaggerated a bit so they can be seen in 3D.
-const MIN_VISUAL_THICKNESS = 0.008
-const TILE = 0.6
-
-// --- procedural textures (cached per kind, cloned per mesh for the repeat) ---
-const textureCache = new Map<string, THREE.CanvasTexture>()
-function seeded(seed: number) {
-  let x = seed
-  return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
-}
-function baseTexture(kind: 'textura' | 'porcelanato') {
-  const hit = textureCache.get(kind)
-  if (hit) return hit
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const g = canvas.getContext('2d')!
-  const rnd = seeded(kind.length * 977)
-  g.fillStyle = '#ffffff'
-  g.fillRect(0, 0, size, size)
-  if (kind === 'porcelanato') {
-    // one 60x60 tile: faint veins + grout on the edges
-    g.strokeStyle = 'rgba(0,0,0,0.06)'
-    for (let i = 0; i < 6; i++) {
-      g.beginPath()
-      g.moveTo(rnd() * size, 0)
-      g.bezierCurveTo(rnd() * size, size / 3, rnd() * size, (2 * size) / 3, rnd() * size, size)
-      g.lineWidth = 1 + rnd() * 2
-      g.stroke()
-    }
-    g.fillStyle = '#8a857c'
-    g.fillRect(0, 0, size, 4)
-    g.fillRect(0, 0, 4, size)
-  } else {
-    for (let i = 0; i < 5000; i++) {
-      const v = Math.floor(rnd() * 120 + 150)
-      g.fillStyle = `rgba(${v},${v},${v},0.35)`
-      const r = 1 + rnd() * 1.5
-      g.beginPath()
-      g.arc(rnd() * size, rnd() * size, r, 0, Math.PI * 2)
-      g.fill()
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  textureCache.set(kind, tex)
-  return tex
-}
 
 export interface ColumnProps {
   /** Base center (world X/Z) */
@@ -185,6 +125,17 @@ export function columnMeasures(el: ElementRecord, elements: ElementRecord[] = []
   const length = Math.hypot(c.height, offset)
   const inclination = (Math.atan2(offset, c.height) * 180) / Math.PI
   const totalLength = length + arranque
+  const turned = c.rotation === '90'
+  const sx = turned ? c.depth : c.width
+  const sz = turned ? c.width : c.depth
+  const faces = circular
+    ? [{ id: 'all', label: 'fuste', area: perimeter * length, layers: c.finishes }]
+    : COLUMN_FACES.map((f) => ({
+        id: f.id as string,
+        label: f.label.toLowerCase(),
+        area: (f.axis === 'x' ? sz : sx) * length,
+        layers: faceLayers(el, f.id, c.finishes),
+      }))
   const concrete = area * totalLength
   return {
     ...c,
@@ -201,82 +152,10 @@ export function columnMeasures(el: ElementRecord, elements: ElementRecord[] = []
     concrete,
     form: perimeter * totalLength,
     steel: concrete * c.steelRate,
-    // Finishes only on the exposed shaft (the arranque is buried)
-    finishArea: perimeter * length,
+    // Finishes only on the exposed shaft (the arranque is buried), face by face
+    faces,
+    finishArea: faces.reduce((sum, f) => sum + (f.layers.length ? f.area : 0), 0),
   }
-}
-
-/** Services of each finish option (some options bundle more than one service) */
-const FINISH_SERVICES: Record<ColumnFinish, (layers: ColumnFinish[]) => { code: string; what: string }[]> = {
-  reboco: () => [
-    { code: '04.020.001', what: 'chapisco' },
-    { code: '04.020.010', what: 'reboco' },
-  ],
-  gesso: () => [{ code: '04.020.020', what: 'reboco de gesso' }],
-  // Over plaster: PVA; straight on concrete: acrylic with sealer
-  pintura: (layers) => [
-    { code: '09.002.001', what: 'massa corrida' },
-    { code: '09.002.010', what: 'lixamento da massa' },
-    {
-      code: layers.includes('reboco') || layers.includes('gesso') ? '09.001.001' : '09.001.020',
-      what: 'pintura',
-    },
-  ],
-  textura: () => [{ code: '09.004.001', what: 'textura' }],
-  porcelanato: () => [{ code: '04.030.001', what: 'porcelanato' }],
-}
-
-/** One finish layer drawn as a shell around the shaft, bottom-aligned with it */
-function FinishShell({
-  layer,
-  grow,
-  len,
-  shaftLength,
-  m,
-  turned,
-  ghost,
-  selected,
-}: {
-  layer: FinishDef
-  grow: number
-  len: number
-  shaftLength: number
-  m: ReturnType<typeof columnMeasures>
-  turned: boolean
-  ghost?: boolean
-  selected: boolean
-}) {
-  const kind = layer.id === 'textura' || layer.id === 'porcelanato' ? layer.id : null
-  const around = m.circular ? Math.PI * (m.diameter + 2 * grow) : 0
-  const map = useMemo(() => {
-    if (!kind) return null
-    const t = baseTexture(kind).clone()
-    t.needsUpdate = true
-    const scale = kind === 'porcelanato' ? TILE : 0.35
-    const u = m.circular ? around : Math.max(m.width, m.depth)
-    t.repeat.set(Math.max(1, u / scale), Math.max(1, len / scale))
-    return t
-  }, [kind, around, m.circular, m.width, m.depth, len])
-  const color = finishColor(layer, m.finishColor)
-  return (
-    <mesh position={[0, (len - shaftLength) / 2, 0]}>
-      {m.circular ? (
-        <cylinderGeometry args={[m.diameter / 2 + grow, m.diameter / 2 + grow, len, 36]} />
-      ) : (
-        <boxGeometry
-          args={turned ? [m.depth + 2 * grow, len, m.width + 2 * grow] : [m.width + 2 * grow, len, m.depth + 2 * grow]}
-        />
-      )}
-      <meshStandardMaterial
-        key={materialKey(ghost)}
-        color={color}
-        map={map}
-        roughness={layer.id === 'porcelanato' ? 0.25 : layer.id === 'pintura' ? 0.6 : 0.95}
-        {...ghostMaterial(ghost)}
-      />
-      {selected && <SelectionEdges />}
-    </mesh>
-  )
 }
 
 function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
@@ -306,13 +185,29 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
       <boxGeometry args={turned ? [m.depth, len, m.width] : [m.width, len, m.depth]} />
     )
 
-  // Finish layers, inner to outer, each covering the whole exposed shaft.
-  const layers = COLUMN_FINISHES.filter((f) => m.finishes.includes(f.id))
+  // Finish layers, face by face, inner to outer (a highlighted column shows its color).
+  const highlight = showsColor(element, 'material') ? m.color : null
+  const slabs = m.circular
+    ? []
+    : COLUMN_FACES.flatMap((face) =>
+        faceSlabs(
+          faceLayers(element, face.id, m.finishes),
+          face.axis,
+          face.sign,
+          (face.axis === 'x' ? (turned ? m.depth : m.width) : turned ? m.width : m.depth) / 2,
+          face.axis === 'x' ? (turned ? m.width : m.depth) : turned ? m.depth : m.width,
+          m.length,
+          0,
+        ).map((s, i, all) => ({ ...s, key: `${face.id}-${s.layer.id}`, outer: i === all.length - 1 })),
+      )
+  // Circular: shells all around.
+  const ring = m.circular ? COLUMN_FINISHES.filter((f) => m.finishes.includes(f.id)) : []
   let grow = 0
-  const shells = layers.map((layer) => {
+  const rings = ring.map((layer) => {
     grow += Math.max(layer.thickness, MIN_VISUAL_THICKNESS)
-    return { layer, grow, len: m.length }
+    return { layer, r: m.diameter / 2 + grow }
   })
+  const covered = slabs.length > 0 || rings.length > 0
 
   return (
     <group onClick={elementClick(element.id, onSelect, ghost)} userData={{ elementId: element.id }}>
@@ -320,21 +215,39 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
         <mesh>
           {shape(m.length)}
           {material}
-          {selected && shells.length === 0 && <SelectionEdges />}
+          {selected && !covered && <SelectionEdges />}
         </mesh>
-        {shells.map((s, i) => (
-          <FinishShell
-            key={s.layer.id}
+        {slabs.map((s) => (
+          <FinishSlab
+            key={s.key}
             layer={s.layer}
-            grow={s.grow}
-            len={s.len}
-            shaftLength={m.length}
-            m={m}
-            turned={turned}
+            color={highlight ?? finishColor(s.layer, m.finishColor)}
+            position={s.position}
+            size={s.size}
             ghost={ghost}
-            selected={selected && i === shells.length - 1}
+            selected={selected && s.outer}
           />
         ))}
+        {rings.map((s, i) => (
+          <mesh key={s.layer.id}>
+            <cylinderGeometry args={[s.r, s.r, m.length, 36]} />
+            <meshStandardMaterial
+              key={materialKey(ghost)}
+              color={highlight ?? finishColor(s.layer, m.finishColor)}
+              roughness={s.layer.id === 'porcelanato' ? 0.25 : 0.8}
+              {...ghostMaterial(ghost)}
+            />
+            {selected && i === rings.length - 1 && <SelectionEdges />}
+          </mesh>
+        ))}
+        {selected && !ghost && !m.circular && (
+          <FaceTags
+            faces={COLUMN_FACES.map((f) => {
+              const half = (f.axis === 'x' ? (turned ? m.depth : m.width) : turned ? m.width : m.depth) / 2 + 0.12
+              return { label: f.id, position: f.axis === 'x' ? [f.sign * half, 0, 0] : [0, 0, f.sign * half] }
+            })}
+          />
+        )}
       </group>
       {m.arranque > 0 && (
         <mesh position={[x, baseY - m.arranque / 2, z]}>
@@ -402,17 +315,8 @@ export const columnModule: ElementModule = {
       ),
       line(CODES.steel, m.steel, why),
     ]
-    for (const layer of COLUMN_FINISHES) {
-      if (!m.finishes.includes(layer.id)) continue
-      for (const svc of FINISH_SERVICES[layer.id](m.finishes)) {
-        lines.push(
-          line(
-            svc.code,
-            m.finishArea,
-            `${svc.what === layer.label.toLowerCase() ? svc.what : `${layer.label.toLowerCase()} (${svc.what})`}: ${f(m.finishArea)} m² de face exposta (perímetro ${f(m.perimeter)} m × ${f(m.length)} m)`,
-          ),
-        )
-      }
+    for (const svc of finishServiceTotals(m.faces)) {
+      lines.push(line(svc.code, svc.qty, `${svc.what}: ${f(svc.qty)} m² (${svc.parts.join(' + ')})`))
     }
     return compactLines(lines)
   },

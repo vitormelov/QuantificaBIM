@@ -174,7 +174,7 @@ export function surfaceTexture(kind: SurfaceKind): THREE.CanvasTexture {
 }
 
 /** Triplanar mapping from world coordinates: 1 texture tile = `tile` meters on any face. */
-function triplanar(tile: [number, number]) {
+export function triplanar(tile: [number, number]) {
   return (shader: THREE.WebGLProgramParametersWithUniforms) => {
     shader.uniforms.triScale = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) }
     shader.vertexShader = shader.vertexShader

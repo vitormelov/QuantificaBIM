@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
-import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
+import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import {
@@ -17,7 +17,19 @@ import { chainClick, nextIndex } from '@/modules/drawing'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { elementClick, SelectionEdges } from '@/modules/shared'
-import { lookField, SurfaceMaterial, type SurfaceKind } from '@/modules/appearance'
+import { lookField, showsColor, SurfaceMaterial, type SurfaceKind } from '@/modules/appearance'
+import {
+  COLORED_FINISHES,
+  DEFAULT_FINISH_COLOR,
+  faceLayers,
+  faceSlabs,
+  FinishSlab,
+  finishColor,
+  finishServiceTotals,
+  normalizeFinishes,
+  type ColumnFinish,
+} from '@/modules/finishes'
+import { FaceTags } from '@/modules/faceTags'
 
 const MATERIAL_CODES: Record<string, string> = {
   bloco_ceramico: '04.010.001',
@@ -25,11 +37,27 @@ const MATERIAL_CODES: Record<string, string> = {
   tijolo: '04.010.020',
 }
 
-/** Finish lines applied to both faces of the wall */
-const FINISH_CODES: Record<string, string[]> = {
-  reboco: ['04.020.001', '04.020.010', '09.002.001', '09.001.001'],
-  gesso: ['04.020.020', '09.001.001'],
-  aparente: ['09.003.001'],
+/** The two faces of a wall: A on one side, B on the other (tagged in 3D when selected). */
+export const WALL_FACES = [
+  { id: 'a', label: 'Face A', sign: 1 },
+  { id: 'b', label: 'Face B', sign: -1 },
+] as const
+
+/** Area of one face, without the openings (m²). */
+export function wallNetArea(el: ElementRecord, elements: ElementRecord[]): number {
+  const w = getWallProps(el)
+  let openingArea = 0
+  for (const op of elements.filter((e) => e.relations.hostId === el.id)) {
+    openingArea += Number(op.props.width ?? 0.8) * Number(op.props.height ?? 2.1)
+  }
+  return Math.max(0, wallLength(w.start, w.end) * w.height - openingArea)
+}
+
+/** Layers for both faces; older walls had a single "finish" choice. */
+export function wallFinishes(el: ElementRecord): ColumnFinish[] {
+  if (Array.isArray(el.props.finishes)) return normalizeFinishes(el.props.finishes)
+  const old = String(el.props.finish ?? 'reboco')
+  return old === 'gesso' ? ['gesso', 'pintura'] : old === 'aparente' ? [] : ['reboco', 'pintura']
 }
 
 /** Look of the wall: the block it is made of. */
@@ -42,6 +70,9 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const elements = useEditorStore((s) => s.elements)
   const { start, end, height, thickness, color } = getWallProps(element)
+  const all = wallFinishes(element)
+  const coat = String(element.props.finishColor ?? DEFAULT_FINISH_COLOR)
+  const highlight = showsColor(element, 'material') ? color : null
   const length = wallLength(start, end)
 
   const boxes = useMemo(() => {
@@ -68,6 +99,39 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
           {selected && <SelectionEdges />}
         </mesh>
       ))}
+      {/* Finish layers on each face, over every solid piece (openings stay open). */}
+      {boxes.flatMap((b, i) =>
+        WALL_FACES.flatMap((face) =>
+          faceSlabs(
+            faceLayers(element, face.id, all),
+            'x',
+            face.sign,
+            thickness / 2,
+            b.z1 - b.z0,
+            b.y1 - b.y0,
+            (b.y0 + b.y1) / 2,
+            (b.z0 + b.z1) / 2,
+            false,
+          ).map((s) => (
+            <FinishSlab
+              key={`${i}-${face.id}-${s.layer.id}`}
+              layer={s.layer}
+              color={highlight ?? finishColor(s.layer, coat)}
+              position={s.position}
+              size={s.size}
+              ghost={ghost}
+            />
+          )),
+        ),
+      )}
+      {selected && !ghost && (
+        <FaceTags
+          faces={WALL_FACES.map((f) => ({
+            label: f.id.toUpperCase(),
+            position: [f.sign * (thickness / 2 + 0.15), height / 2, 0] as [number, number, number],
+          }))}
+        />
+      )}
     </group>
   )
 }
@@ -83,7 +147,8 @@ export const wallModule: ElementModule = {
     thickness: 0.15,
     material: 'bloco_ceramico',
     color: '#d6d3d1',
-    finish: 'reboco',
+    finishes: ['reboco', 'pintura'],
+    finishColor: DEFAULT_FINISH_COLOR,
     start: [0, 0],
     end: [1, 0],
   },
@@ -131,15 +196,20 @@ export const wallModule: ElementModule = {
     }
     const grossArea = length * w.height
     const netArea = Math.max(0, grossArea - openingArea)
-    const bothFaces = netArea * 2
-
     const materialCode = MATERIAL_CODES[w.material] ?? MATERIAL_CODES.bloco_ceramico
-    const finishCodes = FINISH_CODES[w.finish] ?? FINISH_CODES.reboco
+    const all = wallFinishes(el)
+    const services = finishServiceTotals(
+      WALL_FACES.map((f) => ({ label: f.label.toLowerCase(), area: netArea, layers: faceLayers(el, f.id, all) })),
+    )
+    const fmt = (n: number) => n.toFixed(2).replace('.', ',')
 
     return compactLines([
       primaryLine(lineFromCatalog(ctx.catalog, materialCode, netArea, 'parede', el.id, el.type)),
-      ...finishCodes.map((code) =>
-        lineFromCatalog(ctx.catalog, code, bothFaces, 'parede', el.id, el.type),
+      ...services.map((svc) =>
+        because(
+          lineFromCatalog(ctx.catalog, svc.code, svc.qty, 'parede', el.id, el.type),
+          `${svc.what}: ${fmt(svc.qty)} m² (${svc.parts.join(' + ')})`,
+        ),
       ),
     ])
   },
@@ -159,14 +229,13 @@ export const wallModule: ElementModule = {
       ],
     },
     {
-      key: 'finish',
-      label: 'Acabamento (2 faces)',
-      type: 'select',
-      options: [
-        { value: 'reboco', label: 'Chapisco + reboco + massa + pintura' },
-        { value: 'gesso', label: 'Gesso liso + pintura' },
-        { value: 'aparente', label: 'Aparente (hidrofugante)' },
-      ],
+      key: 'finishColor',
+      label: 'Cor do acabamento (pintura, textura, porcelanato)',
+      type: 'color',
+      showIf: (el) => {
+        const all = wallFinishes(el)
+        return WALL_FACES.some((f) => faceLayers(el, f.id, all).some((l) => COLORED_FINISHES.includes(l)))
+      },
     },
   ],
   tools: [
