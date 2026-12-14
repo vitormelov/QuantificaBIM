@@ -778,6 +778,12 @@ function QuickStart() {
           <b>Terreno (2)</b>: dois cliques nos cantos do lote. O orçamento passa a incluir limpeza,
           tapume, placa de obra e ligações provisórias — veja na aba Custo do terreno.
         </p>
+      ) : pkg === 'completo' ? (
+        <p>
+          <b>Completo</b>: terreno, arquitetura e estrutura juntos, tudo sólido. Dá para selecionar,
+          medir, alinhar, copiar, mover e apagar qualquer objeto; para desenhar, use a aba da
+          disciplina.
+        </p>
       ) : pkg === 'estrutural' ? (
         <p>
           <b>Pilar (3)</b> encaixa nos cantos das paredes; <b>Viga (4)</b> liga os pilares em

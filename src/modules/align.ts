@@ -166,7 +166,7 @@ export function pickEdge(cursor: [number, number], edges: Edge[]): Edge | null {
 const editable = (el: ElementRecord) => {
   const s = useEditorStore.getState()
   const pkg = registry.get(el.type)?.package
-  return isMovable(el) && (s.activePackage === 'orcamento' || pkg === s.activePackage)
+  return isMovable(el) && (s.activePackage === 'orcamento' || s.activePackage === 'completo' || pkg === s.activePackage)
 }
 
 /** Second step: faces of other movable elements parallel to the reference. */

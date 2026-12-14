@@ -1,4 +1,4 @@
-import type { PackageId } from '@/types'
+import type { ModelWorkspaceId } from '@/types'
 
 export interface ToolEntry {
   id: string
@@ -7,7 +7,16 @@ export interface ToolEntry {
 }
 
 /** Toolbar per package; the number key shortcut is the 1-based position. */
-export const TOOLS_BY_PACKAGE: Record<PackageId, ToolEntry[]> = {
+export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
+  // Everything together: editing tools only (drawing stays in each discipline).
+  completo: [
+    { id: 'select', label: 'Selecionar', icon: 'select' },
+    { id: 'measure', label: 'Medir', icon: 'measure' },
+    { id: 'delete', label: 'Apagar', icon: 'delete' },
+    { id: 'align', label: 'Alinhar', icon: 'align' },
+    { id: 'copy', label: 'Copiar', icon: 'copy' },
+    { id: 'move', label: 'Mover', icon: 'move' },
+  ],
   terreno: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'site.rect', label: 'Terreno', icon: 'site' },

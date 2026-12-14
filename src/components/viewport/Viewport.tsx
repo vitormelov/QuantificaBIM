@@ -136,7 +136,7 @@ function isEditable(el: ElementRecord, store: ReturnType<typeof useEditorStore.g
   // In plan, what the view range shows light is only a reference.
   if (visibilityNow(el) !== 'normal') return false
   const pkg = registry.get(el.type)?.package
-  return store.activePackage === 'orcamento' || pkg === store.activePackage
+  return store.activePackage === 'orcamento' || store.activePackage === 'completo' || pkg === store.activePackage
 }
 
 /** True if the click ray also hits an editable element farther than the ground plane. */
@@ -457,7 +457,7 @@ function SceneContent() {
       const ghost =
         underlay ||
         (levelElevation.get(el.placement.levelId) ?? 0) > activeY + 1e-3 ||
-        (activePackage !== 'orcamento' && mod.package !== activePackage)
+        (activePackage !== 'orcamento' && activePackage !== 'completo' && mod.package !== activePackage)
       return (
         <Render
           key={el.id}

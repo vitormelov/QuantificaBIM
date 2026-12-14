@@ -14,6 +14,7 @@ const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
   { id: 'terreno', label: 'Terreno', dot: 'bg-lime-500' },
   { id: 'arquitetura', label: 'Arquitetura', dot: 'bg-sky-500' },
   { id: 'estrutural', label: 'Estrutural', dot: 'bg-slate-500' },
+  { id: 'completo', label: 'Completo', dot: 'bg-gradient-to-br from-lime-500 via-sky-500 to-slate-500' },
   { id: 'orcamento', label: 'Orçamento', dot: 'bg-emerald-500' },
 ]
 
