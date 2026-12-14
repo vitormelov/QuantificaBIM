@@ -19,6 +19,7 @@ import {
   normalizeFinishes,
 } from '@/modules/finishes'
 import { FaceTags } from '@/modules/faceTags'
+import { stickyProps } from '@/modules/sticky'
 import { chainClick, nextIndex } from '@/modules/drawing'
 import {
   CODES,
@@ -155,6 +156,7 @@ export const beamModule: ElementModule = {
     steelRate: 95,
     color: CONCRETE_COLOR,
   },
+  stickyProps: ['width', 'height', 'steelRate', 'finishes', 'finishColor', 'color'],
   defaultName: (i) => `V${i}`,
   create: ({ props, name, relations, placement }) => ({
     type: 'beam',
@@ -208,7 +210,7 @@ export const beamModule: ElementModule = {
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {
           useEditorStore.getState().addElement(
-            beamModule.create({ name: beamModule.defaultName(nextIndex('beam')), props: { start, end } }),
+            beamModule.create({ name: beamModule.defaultName(nextIndex('beam')), props: { ...stickyProps('beam'), start, end } }),
           )
         }),
     },

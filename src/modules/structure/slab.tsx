@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { stickyProps } from '@/modules/sticky'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { formatNumber } from '@/utils/format'
@@ -118,6 +119,7 @@ export const slabModule: ElementModule = {
     steelRate: 80,
     color: CONCRETE_COLOR,
   },
+  stickyProps: ['mode', 'kind', 'thickness', 'steelRate', 'color'],
   defaultName: (i) => `L${i}`,
   create: ({ props, name, relations, placement }) => ({
     type: 'slab',
@@ -206,7 +208,7 @@ export const slabModule: ElementModule = {
       onPointerDown: (event) =>
         polygonClick(event, 'da laje', (vertices) => {
           useEditorStore.getState().addElement(
-            slabModule.create({ name: slabModule.defaultName(nextIndex('slab')), props: { vertices } }),
+            slabModule.create({ name: slabModule.defaultName(nextIndex('slab')), props: { ...stickyProps('slab'), vertices } }),
           )
         }),
     },

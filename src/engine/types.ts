@@ -123,6 +123,8 @@ export interface ElementModule {
    * also sets a sensible height). Returns the patch to apply.
    */
   adjustProps?: (element: ElementRecord, patch: Record<string, unknown>) => Record<string, unknown>
+  /** Props the next drawn element of this type takes from the last one edited in the panel */
+  stickyProps?: string[]
   tools?: ToolDefinition[]
   Render: ComponentType<ElementRenderProps>
 }

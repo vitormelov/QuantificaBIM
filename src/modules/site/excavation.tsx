@@ -13,6 +13,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR } from '@/modules/shared'
 import { formatNumber } from '@/utils/format'
 import { nextIndex, polygonClick } from '@/modules/drawing'
+import { stickyProps } from '@/modules/sticky'
 
 /*
  * Escavação (movimento de terra): an area dug to a depth, with sloped sides (talude).
@@ -193,7 +194,7 @@ function createExcavation(vertices: Vec2[]) {
   store.addElement(
     excavationModule.create({
       name: excavationModule.defaultName(nextIndex('excavation')),
-      props: { vertices },
+      props: { ...stickyProps('excavation'), vertices },
       placement: { levelId: store.levels.find((l) => l.index === 0)?.id ?? '', offset: 0 },
     }),
   )
@@ -213,6 +214,7 @@ export const excavationModule: ElementModule = {
     compact: 'sim',
     color: '#8b6b4a',
   },
+  stickyProps: ['depth', 'slope', 'method', 'swell', 'destination', 'compact'],
   defaultName: (i) => `Escavação ${i}`,
   create: ({ props, name, relations, placement }) => ({
     type: 'excavation',

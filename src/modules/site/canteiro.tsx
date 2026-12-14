@@ -13,6 +13,7 @@ import { acceptDrawClick } from '@/utils/drawGuard'
 import { elementClick, ghostMaterial, materialKey, SELECTION_COLOR, SelectionEdges } from '@/modules/shared'
 import { formatNumber } from '@/utils/format'
 import { chainClick, nextIndex, polygonClick } from '@/modules/drawing'
+import { stickyProps } from '@/modules/sticky'
 
 /*
  * Canteiro de obras: the temporary buildings (refeitório, banheiros, escritório,
@@ -303,6 +304,7 @@ export const roadModule: ElementModule = {
   label: 'Arruamento',
   package: 'terreno',
   defaultProps: { start: [0, 0], end: [1, 0], width: 3, pavement: 'brita' },
+  stickyProps: ['width', 'pavement'],
   defaultName: (i) => `Arruamento ${i}`,
   create: ({ props, name, relations, placement }) => ({
     type: 'road',
@@ -343,7 +345,7 @@ export const roadModule: ElementModule = {
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {
           useEditorStore.getState().addElement(
-            roadModule.create({ name: roadModule.defaultName(nextIndex('road')), props: { start, end } }),
+            roadModule.create({ name: roadModule.defaultName(nextIndex('road')), props: { ...stickyProps('road'), start, end } }),
           )
         }),
     },

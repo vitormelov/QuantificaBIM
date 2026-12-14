@@ -30,6 +30,7 @@ import {
   type ColumnFinish,
 } from '@/modules/finishes'
 import { FaceTags } from '@/modules/faceTags'
+import { stickyProps } from '@/modules/sticky'
 
 const MATERIAL_CODES: Record<string, string> = {
   bloco_ceramico: '04.010.001',
@@ -233,6 +234,7 @@ export const wallModule: ElementModule = {
       ),
     ])
   },
+  stickyProps: ['height', 'thickness', 'material', 'finishes', 'finishColor', 'color'],
   adjustProps: (el, patch) => {
     // Changing the wall type: typical thickness, and dry walls lose the chapisco/reboco.
     const material = patch.material as string | undefined
@@ -288,7 +290,7 @@ export const wallModule: ElementModule = {
       onPointerDown: (event) =>
         chainClick(event, (start, end) => {
           useEditorStore.getState().addElement(
-            wallModule.create({ name: wallModule.defaultName(nextIndex('wall')), props: { start, end } }),
+            wallModule.create({ name: wallModule.defaultName(nextIndex('wall')), props: { ...stickyProps('wall'), start, end } }),
           )
         }),
     },

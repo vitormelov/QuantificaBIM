@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { rememberProps } from '@/modules/sticky'
 import { historyManager } from '@/engine/history'
 import { registry } from '@/engine/registry'
 import { persistenceBridge } from '@/engine/persistence'
@@ -491,7 +492,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   updateElementProps: (id, props) => {
     const el = get().elements.find((e) => e.id === id)
     const mod = el ? registry.get(el.type) : undefined
-    get().updateElement(id, { props: el && mod?.adjustProps ? mod.adjustProps(el, props) : props })
+    const patch = el && mod?.adjustProps ? mod.adjustProps(el, props) : props
+    get().updateElement(id, { props: patch })
+    // "Última configuração": the next one drawn starts like this.
+    const now = get().elements.find((e) => e.id === id)
+    if (now) rememberProps(now, Object.keys(patch))
   },
 
   previewElementProps: (id, props) => {

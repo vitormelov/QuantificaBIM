@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { rememberAll } from '@/modules/sticky'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, events as createPointerEvents, useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -820,6 +821,8 @@ function ContinueRoad({ el, which, y }: { el: ElementRecord; which: 'start' | 'e
         onClick={(e) => {
           e.stopPropagation()
           const store = useEditorStore.getState()
+          // The new stretch keeps this one's largura and pavimento.
+          rememberAll(el)
           store.setActiveTool('road.draw')
           store.setDraftVertices([p])
           store.notify('Continue clicando (ou Tab para digitar o comprimento) · Esc termina')
