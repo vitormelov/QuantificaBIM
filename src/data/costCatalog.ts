@@ -96,6 +96,18 @@ export const INSUMOS: Insumo[] = [
   { code: 'MA.089', description: 'Fita de papel microperfurada para juntas', unit: 'm', type: 'material', price: 0.35 },
   { code: 'MA.090', description: 'Bloco de gesso maciço 66,6x50x7cm', unit: 'un', type: 'material', price: 9.5 },
   { code: 'MA.091', description: 'Cola de gesso para assentamento de blocos', unit: 'kg', type: 'material', price: 1.6 },
+  // Canteiro de obras
+  { code: 'EQ.012', description: 'Locação de container 20 pés escritório', unit: 'mês', type: 'equipamento', price: 900.0 },
+  { code: 'EQ.013', description: 'Locação de container 40 pés escritório', unit: 'mês', type: 'equipamento', price: 1450.0 },
+  { code: 'EQ.014', description: 'Locação de container 20 pés sanitário (com bacias, lavatórios e chuveiros)', unit: 'mês', type: 'equipamento', price: 1400.0 },
+  { code: 'EQ.015', description: 'Locação de container 40 pés sanitário (com bacias, lavatórios e chuveiros)', unit: 'mês', type: 'equipamento', price: 2250.0 },
+  { code: 'EQ.016', description: 'Locação de container 20 pés almoxarifado', unit: 'mês', type: 'equipamento', price: 650.0 },
+  { code: 'EQ.017', description: 'Locação de container 40 pés almoxarifado', unit: 'mês', type: 'equipamento', price: 1050.0 },
+  { code: 'EQ.018', description: 'Locação de container 20 pés refeitório (com bancadas)', unit: 'mês', type: 'equipamento', price: 950.0 },
+  { code: 'EQ.019', description: 'Locação de container 40 pés refeitório (com bancadas)', unit: 'mês', type: 'equipamento', price: 1500.0 },
+  { code: 'EQ.020', description: 'Caminhão munck para transporte de container (viagem)', unit: 'un', type: 'equipamento', price: 1100.0 },
+  { code: 'MA.092', description: 'Telha de fibrocimento ondulada 6mm', unit: 'm²', type: 'material', price: 32.0 },
+  { code: 'MA.093', description: 'Conjunto de louças, metais e tubos para sanitário provisório', unit: 'un', type: 'material', price: 900.0 },
 ]
 
 /** Diameters offered for hélice contínua piles (m) and the reinforcement cage weight (kg/m) */
@@ -581,6 +593,97 @@ export const COMPOSICOES: Composicao[] = [
     items: [c('MA.078', 1), c('MO.010', 6)],
   },
   {
+    code: '01.006.001',
+    description: 'Barracão provisório de obra em chapa compensada e pontaletes, cobertura em telha de fibrocimento, piso cimentado',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.069', 2.8), c('MA.063', 5), c('MA.064', 0.25), c('MA.092', 1.2), c('MA.001', 14), c('MA.002', 0.05), c('MO.003', 1.5), c('MO.002', 1.5)],
+  },
+  {
+    code: '01.006.010',
+    description: 'Instalações sanitárias provisórias (bacia, lavatório, chuveiro e ligações)',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.093', 1), c('MO.010', 8), c('MO.002', 4)],
+  },
+  {
+    code: '01.007.001',
+    description: 'Locação de container 20 pés para escritório',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.012', 1)],
+  },
+  {
+    code: '01.007.002',
+    description: 'Locação de container 40 pés para escritório',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.013', 1)],
+  },
+  {
+    code: '01.007.003',
+    description: 'Locação de container 20 pés para sanitário (com bacias, lavatórios e chuveiros)',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.014', 1)],
+  },
+  {
+    code: '01.007.004',
+    description: 'Locação de container 40 pés para sanitário (com bacias, lavatórios e chuveiros)',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.015', 1)],
+  },
+  {
+    code: '01.007.005',
+    description: 'Locação de container 20 pés para almoxarifado',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.016', 1)],
+  },
+  {
+    code: '01.007.006',
+    description: 'Locação de container 40 pés para almoxarifado',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.017', 1)],
+  },
+  {
+    code: '01.007.007',
+    description: 'Locação de container 20 pés para refeitório (com bancadas)',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.018', 1)],
+  },
+  {
+    code: '01.007.008',
+    description: 'Locação de container 40 pés para refeitório (com bancadas)',
+    origin: ORIGIN,
+    unit: 'mês',
+    items: [c('EQ.019', 1)],
+  },
+  {
+    code: '01.007.020',
+    description: 'Transporte de container com caminhão munck (entrega e retirada)',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('EQ.020', 2)],
+  },
+  {
+    code: '01.008.001',
+    description: 'Arruamento provisório em brita compactada e = 10cm, com regularização do solo',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.003', 0.11), c('EQ.007', 0.1), c('MO.002', 0.25)],
+  },
+  {
+    code: '01.008.010',
+    description: 'Arruamento provisório em concreto e = 8cm sobre solo compactado',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.005', 0.084), c('EQ.007', 0.1), c('MO.001', 0.3), c('MO.002', 0.4)],
+  },
+  {
     code: '01.005.001',
     description: 'Locação da obra com gabarito de madeira',
     origin: ORIGIN,
@@ -590,7 +693,8 @@ export const COMPOSICOES: Composicao[] = [
 ]
 
 export const PACKAGE_LABELS: Record<PackageId, string> = {
-  terreno: 'Terreno e canteiro',
+  terreno: 'Canteiro',
+  terraplenagem: 'Terraplenagem',
   arquitetura: 'Arquitetura',
   estrutural: 'Estrutural',
 }
@@ -598,7 +702,8 @@ export const PACKAGE_LABELS: Record<PackageId, string> = {
 /** Budget categories: label, package and display order */
 export const CATEGORIES: { id: string; label: string; pkg: PackageId }[] = [
   { id: 'preliminares', label: 'Serviços preliminares', pkg: 'terreno' },
-  { id: 'movimento_terra', label: 'Movimento de terra', pkg: 'terreno' },
+  { id: 'canteiro', label: 'Canteiro de obras', pkg: 'terreno' },
+  { id: 'movimento_terra', label: 'Movimento de terra', pkg: 'terraplenagem' },
   { id: 'fundação', label: 'Fundações', pkg: 'estrutural' },
   { id: 'estaca', label: 'Estacas', pkg: 'estrutural' },
   { id: 'pilar', label: 'Pilares', pkg: 'estrutural' },

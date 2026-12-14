@@ -358,6 +358,7 @@ export function rotateSelection90(ids: string[]) {
           props.topOffsetY = ox
         }
       }
+      if (el.type === 'facility') props.rotation = p.rotation === '90' ? '0' : '90'
       if (el.type === 'footing') {
         // Rectangles are drawn axis-aligned: turning them swaps B and L.
         if (p.shape === 'triangular') props.rotation = String((Number(p.rotation ?? 0) + 90) % 360)

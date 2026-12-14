@@ -47,6 +47,13 @@ export function BudgetView() {
     { label: 'Terreno', value: formatArea(sumCode(lines, (c) => c === '01.001.001')) },
     { label: 'Tapume', value: formatArea(sumCode(lines, (c) => c === '01.002.001')) },
     { label: 'Locação da obra', value: formatArea(sumCode(lines, (c) => c === '01.005.001')) },
+    { label: 'Barracões', value: formatArea(sumCode(lines, (c) => c === '01.006.001')) },
+    { label: 'Containers', value: `${formatNumber(lines.filter((l) => l.code === '01.007.020').reduce((a, l) => a + l.quantity, 0), 0)} un` },
+    { label: 'Arruamentos', value: formatArea(sumCode(lines, (c) => c.startsWith('01.008.'))) },
+  ]
+  const earthStats = [
+    { label: 'Escavação', value: `${formatNumber(sumCode(lines, (c) => c === '03.001.030' || c === '03.001.002'))} m³` },
+    { label: 'Bota-fora', value: `${formatNumber(sumCode(lines, (c) => c === '03.001.020'))} m³` },
   ]
   const structuralStats = [
     { label: 'Concreto', value: `${formatNumber(sumCode(lines, (c) => c === '05.001.001'))} m³` },
@@ -117,13 +124,20 @@ export function BudgetView() {
           </div>
         </header>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
           <PackageCard
-            title="Terreno e canteiro"
+            title="Canteiro"
             value={byPkg('terreno')}
             total={summary.directTotal}
             stats={siteStats}
             onOpen={() => setActivePackage('terreno')}
+          />
+          <PackageCard
+            title="Terraplenagem"
+            value={byPkg('terraplenagem')}
+            total={summary.directTotal}
+            stats={earthStats}
+            onOpen={() => setActivePackage('terraplenagem')}
           />
           <PackageCard
             title="Estrutural"

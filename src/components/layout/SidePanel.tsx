@@ -31,6 +31,7 @@ import { faceLayers } from '@/modules/finishes'
 import { WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
 import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
 import { excavationMeasures } from '@/modules/site/excavation'
+import { getFacilityProps, getLocacaoProps, getRoadProps } from '@/modules/site/canteiro'
 import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures, siteSides, toggleTapumeSide } from '@/modules/site'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
@@ -792,9 +793,16 @@ function QuickStart() {
       <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
       {pkg === 'terreno' ? (
         <p>
-          <b>Terreno (2)</b>: dois cliques nos cantos do lote. O orçamento passa a incluir limpeza,
-          tapume, placa de obra e ligações provisórias — veja na aba Custo do terreno.{' '}
-          <b>Escavação</b>: desenhe a área a escavar e escolha a profundidade no painel.
+          <b>Terreno (2)</b>: dois cliques nos cantos do lote (limpeza, tapume, placa e ligações
+          provisórias entram sozinhos). Depois, um clique coloca o <b>Refeitório</b>, os{' '}
+          <b>Banheiros</b>, o <b>Escritório</b>, o <b>Almoxarifado</b> ou um <b>Container</b> — no
+          painel escolha barracão de madeira ou container. <b>Arruamento</b> se desenha como parede;{' '}
+          <b>Locação</b> é o gabarito em volta da obra.
+        </p>
+      ) : pkg === 'terraplenagem' ? (
+        <p>
+          <b>Escavação (2)</b>: desenhe a área a escavar (Tab digita as medidas) e escolha no painel a
+          profundidade, o talude, o bota-fora e a compactação do fundo.
         </p>
       ) : pkg === 'completo' ? (
         <p>
@@ -911,6 +919,28 @@ function computeLiveStats(element: ElementRecord, elements: ElementRecord[]) {
       { label: 'Forma', value: formatArea(m.form) },
       { label: 'Aço CA-50', value: `${formatNumber(m.steel, 1)} kg` },
       ...(m.finishArea > 0 ? [{ label: 'Revestimento', value: formatArea(m.finishArea) }] : []),
+    ]
+  }
+  if (element.type === 'facility') {
+    const m = getFacilityProps(element)
+    return [
+      { label: 'Dimensões', value: `${formatNumber(m.width)} × ${formatNumber(m.depth)} m` },
+      { label: 'Área', value: formatArea(m.area) },
+      ...(m.container ? [{ label: 'Aluguel', value: `${m.months} meses` }] : []),
+    ]
+  }
+  if (element.type === 'road') {
+    const r = getRoadProps(element)
+    return [
+      { label: 'Comprimento', value: formatLength(r.length) },
+      { label: 'Área', value: formatArea(r.area) },
+    ]
+  }
+  if (element.type === 'locacao') {
+    const l = getLocacaoProps(element)
+    return [
+      { label: 'Área do gabarito', value: formatArea(l.area) },
+      { label: 'Perímetro', value: formatLength(l.perimeter) },
     ]
   }
   if (element.type === 'excavation') {

@@ -159,6 +159,50 @@ export function IconExcavationPoly(props: IconProps) {
   )
 }
 
+function IconBuilding(props: IconProps & { mark: string }) {
+  const { mark, ...rest } = props
+  return (
+    <svg {...base} {...rest}>
+      <path d="M3 10l9-5 9 5" />
+      <path d="M5 9v10h14V9" />
+      <text x="12" y="17" textAnchor="middle" fontSize="7" fontWeight="700" stroke="none" fill="currentColor">
+        {mark}
+      </text>
+    </svg>
+  )
+}
+export const IconRefeitorio = (p: IconProps) => <IconBuilding {...p} mark="R" />
+export const IconBanheiro = (p: IconProps) => <IconBuilding {...p} mark="WC" />
+export const IconEscritorio = (p: IconProps) => <IconBuilding {...p} mark="E" />
+export const IconAlmoxarifado = (p: IconProps) => <IconBuilding {...p} mark="A" />
+
+export function IconContainer(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="2.5" y="7" width="19" height="10" rx="0.5" />
+      <path d="M6 9v6M9 9v6M12 9v6M15 9v6M18 9v6" />
+    </svg>
+  )
+}
+
+export function IconRoad(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M8 3L4 21M16 3l4 18" />
+      <path d="M12 4v3M12 10v3M12 16v3" />
+    </svg>
+  )
+}
+
+export function IconLocacao(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="6" width="16" height="12" strokeDasharray="3 2" />
+      <path d="M4 4v4M20 4v4M4 16v4M20 16v4" />
+    </svg>
+  )
+}
+
 export function IconMeasure(props: IconProps) {
   return (
     <svg {...base} {...props}>
@@ -234,6 +278,13 @@ const MAP = {
   slab: IconSlab,
   site: IconSite,
   'site-poly': IconSitePoly,
+  'facility-refeitorio': IconRefeitorio,
+  'facility-banheiro': IconBanheiro,
+  'facility-escritorio': IconEscritorio,
+  'facility-almoxarifado': IconAlmoxarifado,
+  'facility-container': IconContainer,
+  road: IconRoad,
+  locacao: IconLocacao,
   excavation: IconExcavation,
   'excavation-poly': IconExcavationPoly,
 } as const

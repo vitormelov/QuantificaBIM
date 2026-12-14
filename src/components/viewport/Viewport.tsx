@@ -1054,6 +1054,21 @@ function ViewportHints() {
         return draftVertices.length === 0
           ? 'Clique no primeiro canto do terreno'
           : 'Clique no canto oposto do terreno · Tab digita largura e profundidade · Esc cancela'
+      case 'facility.refeitorio':
+      case 'facility.banheiro':
+      case 'facility.escritorio':
+      case 'facility.almoxarifado':
+        return 'Clique onde fica o centro do barracão (tamanho padrão; ajuste e troque por container no painel) · Esc termina'
+      case 'facility.container':
+        return "Clique onde fica o centro do container 20' (uso, tamanho e meses de aluguel no painel) · Esc termina"
+      case 'road.draw':
+        return draftVertices.length === 0
+          ? 'Arruamento: clique no início do caminho'
+          : 'Clique para continuar o arruamento · Tab digita o comprimento · largura e pavimento no painel · Esc termina'
+      case 'locacao.rect':
+        return draftVertices.length === 0
+          ? 'Locação: clique no primeiro canto do gabarito (em volta da construção)'
+          : 'Clique no canto oposto · Tab digita as medidas · Esc cancela'
       case 'excavation.rect':
         return draftVertices.length === 0
           ? 'Escavação: clique no primeiro canto da área a escavar'

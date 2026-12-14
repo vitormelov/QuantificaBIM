@@ -5,7 +5,7 @@ import { useEditorStore } from '@/store/editorStore'
 import type { ModelAlert, PackageId, RuleResult } from '@/types'
 import { formatCurrency } from '@/utils/format'
 
-const PKG_ORDER: PackageId[] = ['terreno', 'estrutural', 'arquitetura']
+const PKG_ORDER: PackageId[] = ['terreno', 'terraplenagem', 'estrutural', 'arquitetura']
 
 /**
  * What the program deduced from the model: every budget rule with its reason, cost and an

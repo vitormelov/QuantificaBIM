@@ -21,6 +21,7 @@ import { getColumnProps } from '@/modules/structure/column'
 import { slabMeasures } from '@/modules/structure/slab'
 import { CODES } from '@/modules/structure/common'
 import { getSiteProps, siteMeasures } from '@/modules/site'
+import { getLocacaoProps } from '@/modules/site/canteiro'
 import { formatNumber } from '@/utils/format'
 
 const f = (n: number, digits = 2) => formatNumber(n, digits)
@@ -147,9 +148,17 @@ const locacaoObra: BudgetRule = {
   id: 'locacao_obra',
   title: 'Locação da obra',
   why: 'Antes de escavar, a posição das fundações e paredes é marcada no terreno com um gabarito de madeira.',
-  trigger: 'Aparece quando há pisos, paredes ou fundações no térreo.',
+  trigger: 'Aparece quando há pisos, paredes ou fundações no térreo, ou quando você desenha a Locação no Canteiro.',
   pkg: 'terreno',
   apply: (ctx) => {
+    // A gabarito drawn in the Canteiro wins over the estimate from the building's footprint.
+    const drawn = ofType(ctx, 'locacao')
+    if (drawn.length > 0) {
+      return drawn.flatMap((l) => {
+        const a = getLocacaoProps(l).area
+        return line(ctx, '01.005.001', a, 'preliminares', `gabarito desenhado no canteiro: ${f(a)} m²`, l)
+      })
+    }
     const area = groundFootprint(ctx)
     return area > 0
       ? line(ctx, '01.005.001', area, 'preliminares', `área ocupada pela construção no térreo: ${f(area)} m²`)
@@ -373,7 +382,7 @@ const missingSite: ModelCheck = (ctx) => {
     {
       id: 'no-site',
       severity: 'info',
-      text: 'Delimite o terreno (pacote Terreno) para o orçamento incluir limpeza, tapume, placa de obra e ligações provisórias.',
+      text: 'Delimite o terreno (aba Canteiro) para o orçamento incluir limpeza, tapume, placa de obra e ligações provisórias.',
       pkg: 'terreno',
     },
   ]

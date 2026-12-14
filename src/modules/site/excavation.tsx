@@ -202,7 +202,7 @@ function createExcavation(vertices: Vec2[]) {
 export const excavationModule: ElementModule = {
   type: 'excavation',
   label: 'Escavação',
-  package: 'terreno',
+  package: 'terraplenagem',
   defaultProps: {
     vertices: [],
     depth: 1,
